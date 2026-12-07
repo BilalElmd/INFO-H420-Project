@@ -15,9 +15,9 @@ import joblib
 import pandas as pd
 from dagster import MaterializeResult, MetadataValue, asset
 
-from pipeline import config as C
-from pipeline.assets.data_prep import adult_splits, load_splits
-from pipeline.ml import evaluate, train_classifier
+from src import config as C
+from src.assets.data_prep import adult_splits, load_splits
+from src.ml import evaluate, train_classifier
 
 OUT_DIR = C.ARTIFACTS_DIR / "baseline"
 MODEL_PATH = OUT_DIR / "model.joblib"

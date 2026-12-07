@@ -13,6 +13,7 @@ artifacts/
 .tmp_dagster_home_*/
 
 # Secrets / local LLM models
+.idea
 .env
 *.gguf
 *.egg-info/

@@ -1,0 +1,86 @@
+"""Single source of truth for paths and project-wide choices.
+
+Every decision that later steps (3-6) must reuse lives here, so that
+"split the private data in the same manner as in (1)" is guaranteed by code,
+not by copy-paste.
+"""
+from pathlib import Path
+
+# --------------------------------------------------------------------------- paths
+ROOT = Path(__file__).resolve().parents[1]
+RAW_DIR = ROOT / "data" / "raw"
+PROCESSED_DIR = ROOT / "data" / "processed"
+ARTIFACTS_DIR = ROOT / "artifacts"
+
+RAW_ZIP = RAW_DIR / "adult.zip"
+RAW_DATA = RAW_DIR / "adult.data"
+ADULT_DATA_URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/adult/adult.data"
+
+# --------------------------------------------------------------------------- reproducibility
+SEED = 42
+
+# --------------------------------------------------------------------------- step 1 choices
+# Column names from adult.names (the raw file has no header).
+RAW_COLUMNS = [
+    "age", "workclass", "fnlwgt", "education", "education-num", "marital-status",
+    "occupation", "relationship", "race", "sex", "capital-gain", "capital-loss",
+    "hours-per-week", "native-country", "income",
+]
+
+# Age is binarised: age_bin = 1 if age >= AGE_THRESHOLD ("older"), else 0 ("younger").
+# 35 is close to the median (37) and gives the most balanced Age x Sex cross-tab
+# (smallest cell ~5.3k people), which matters for the LDP estimation in step 4.
+AGE_THRESHOLD = 35
+
+# Sex is binarised: sex_bin = 1 for "Male", 0 for "Female".
+SEX_POSITIVE = "Male"
+
+# Train / validation / test proportions (stratified, fixed seed).
+TEST_SIZE = 0.20
+VAL_SIZE = 0.20  # fraction of the *whole* dataset
+
+# Feature sets used by every classifier (baseline, fair, private, private+fair).
+TARGET = "y"                       # 1 if income > 50K
+SENSITIVE = ["age_bin", "sex_bin"]  # protected (step 3) and sensitive (step 4) attributes
+CATEGORICAL = [
+    "workclass", "marital-status", "occupation", "relationship", "race", "native-country",
+]
+NUMERIC = ["education-num", "capital-gain", "capital-loss", "hours-per-week"]
+FEATURES = CATEGORICAL + NUMERIC + SENSITIVE
+
+# --------------------------------------------------------------------------- step 2 choices
+# SCI = ((E * I) + M) / R  (Green Software Foundation, ISO/IEC 21031), measured with codecarbon.
+
+# One training run or one pass over the test set lasts ~1 s: far below codecarbon's
+# sampling resolution. We time and measure SCI_LOOPS repetitions in one go and divide.
+SCI_LOOPS = 100
+
+# Functional units R.
+#   Provider boundary (training): R = 1 training run = the full train_classifier() call,
+#     i.e. the hyper-parameter sweep (6 fits) + selection on validation. SCI for AI counts
+#     sweeps as part of the provider's training cost, so we do not measure only the last fit.
+#   Consumer boundary (inference): R = 1,000 predictions on the test set.
+INFERENCE_UNIT = 1_000
+
+# I -- grid carbon intensity. Location-based (no offsets / certificates, per the SCI spec).
+# Belgium = where the code runs; the value comes from codecarbon's offline country data.
+SCI_COUNTRY = "BEL"
+
+# M -- embodied emissions, M = TE * (TiR / EL) * (RR / ToR).  ASSUMPTIONS (documented in report):
+#   TE: manufacturing + transport + end-of-life of a 14" consumer laptop (the dev machine,
+#       Intel i3-1115G4, 8 GB RAM). Manufacturer carbon footprint sheets for this class of
+#       laptop give ~200-400 kgCO2e in total, mostly manufacturing; we take 250 kgCO2e.
+#   EL: expected lifetime 4 years (also the example used in the course).
+#   RR/ToR: 1, the whole laptop is reserved for the job while it runs (nothing else useful).
+EMBODIED_KG = 250
+LIFETIME_YEARS = 4
+RESOURCE_SHARE = 1.0
+
+# Carbon-aware simulation (training workload).
+#   Time: real hourly carbon intensity of the Belgian grid for a whole year, from the public
+#   Energy-Charts API (Fraunhofer ISE, no API key needed). Downloaded once, cached on disk.
+#   Location: codecarbon's yearly average intensity for a few European grids / cloud regions.
+CARBON_API_URL = "https://api.energy-charts.info/co2eq"
+CARBON_YEAR = 2025
+SHIFT_WINDOW_HOURS = 12   # a job may be delayed by at most 12 h (e.g. "ready by tomorrow morning")
+LOCATIONS = ["BEL", "FRA", "DEU", "NLD", "POL", "SWE", "NOR", "IRL", "ESP"]

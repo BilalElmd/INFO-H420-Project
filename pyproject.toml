@@ -17,6 +17,7 @@ dependencies = [
     # Green AI (step 2)
     "codecarbon>=2.7",
     "psutil>=5.9",
+    "requests>=2.31",       # downloads the hourly grid carbon intensity (Energy-Charts API)
     # Fairness (steps 3 & 5)
     "fairlearn>=0.11",
     # Explainability (step 6)
@@ -32,14 +33,14 @@ dependencies = [
 
 # Tells `dagster dev` where the Definitions object lives (no -m flag needed).
 [tool.dagster]
-module_name = "pipeline.definitions"
+module_name = "src.definitions"
 code_location_name = "info_h420"
 
-# Lets `pip install -e .` install the dependencies above *and* make the `pipeline`
+# Lets `pip install -e .` install the dependencies above *and* make the `src`
 # package importable from anywhere (notebooks, Streamlit) without touching sys.path.
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["pipeline", "pipeline.assets"]
+packages = ["src", "src.assets"]

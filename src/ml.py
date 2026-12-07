@@ -16,7 +16,7 @@ from sklearn.metrics import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-from pipeline import config as C
+from src import config as C
 
 # Small hyper-parameter grid, chosen on the validation set (never on the test set).
 PARAM_GRID = {

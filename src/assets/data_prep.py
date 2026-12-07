@@ -18,7 +18,7 @@ import pandas as pd
 from dagster import MaterializeResult, MetadataValue, asset
 from sklearn.model_selection import train_test_split
 
-from pipeline import config as C
+from src import config as C
 
 SPLITS = ("train", "val", "test")
 

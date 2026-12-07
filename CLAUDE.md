@@ -74,7 +74,26 @@ artifacts/<step>/        models (.joblib), metrics (.json), tables (.parquet), S
 Step 1 results (test, n=6,513): accuracy 0.873, balanced accuracy 0.803, precision 0.772,
 recall 0.669, F1 0.717, ROC AUC 0.929 (majority-class accuracy 0.759). Best params: lr=0.1, max_leaf_nodes=15.
 
+## Step 2 choices (sustainability) — `src/assets/sustainability.py`
+
+Assets: `sci_energy` (codecarbon measurement, ~30 min) → `sci_scores` (SCI from saved E + assumptions,
+re-runnable instantly) → `carbon_aware_simulation` (+ `grid_intensity_hourly`, cached Energy-Charts download).
+
+| Choice | Value | Why |
+|---|---|---|
+| E | codecarbon `OfflineEmissionsTracker`, machine mode, 1 s sampling, one tracker around 100 loops | single run ≈ s, below sampling resolution |
+| R training (Provider) | 1 run = full `train_classifier()` (6-fit sweep + selection) | SCI for AI puts sweeps in the provider boundary |
+| R inference (Consumer) | 1,000 predictions (test set = 6,513 per loop) | |
+| I | codecarbon offline BEL = 149.8 gCO₂eq/kWh (location-based) | where the code runs; offsets excluded by SCI |
+| M | TE 250 kgCO₂e (14" laptop, assumption), EL 4 years, RS = 1 | course formula M = TE·(TiR/EL)·(RR/ToR) |
+| Time shift | Energy-Charts hourly BE 2025; scheduler picks cleanest hour within 12 h (perfect forecast = upper bound) | Carbon Aware SDK needs paid API keys |
+| Location shift | codecarbon yearly intensity for 9 EU countries, same E and M | |
+
+Step 2 results (i3-1115G4): training 16.8 s, 1.25e-4 kWh/run → SCI 0.052 gCO₂e/run (64% embodied);
+inference 5.4e-5 gCO₂e / 1,000 predictions. Time shift −9.4% (avg wait 6.1 h; 13 h vs 21 h: −16%);
+location from +105% (POL) to −29% (NOR), floored by M.
+
 ## Step status
 
-0 ✅ download · 1 ✅ classification · 2 ☐ sustainability (SCI, carbon-aware) · 3 ☐ fairness ·
+0 ✅ download · 1 ✅ classification · 2 ✅ sustainability (SCI, carbon-aware) · 3 ☐ fairness ·
 4 ☐ privacy (LDP) · 5 ☐ privacy+fairness · 6 ☐ explainability · 7 ☐ XAI + local LLM · 8 ☐ free exploration · report ☐
