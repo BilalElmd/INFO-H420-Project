@@ -1,0 +1,45 @@
+[project]
+name = "info-h420-responsible-ai"
+version = "0.1.0"
+description = "INFO-H420 Responsible AI project on the UCI Adult dataset (Dagster pipeline)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    # Orchestration
+    "dagster>=1.9",
+    "dagster-webserver>=1.9",
+    # Data & ML
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "scikit-learn>=1.5",
+    "joblib>=1.4",
+    "pyarrow>=16",          # needed by pandas to read/write .parquet
+    # Green AI (step 2)
+    "codecarbon>=2.7",
+    "psutil>=5.9",
+    # Fairness (steps 3 & 5)
+    "fairlearn>=0.11",
+    # Explainability (step 6)
+    "shap>=0.46",
+    # Local LLM client (step 7) -- talks to Ollama / LM Studio OpenAI-compatible API
+    "openai>=1.40",
+    # Exploration & UI
+    "jupyter>=1.0",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "streamlit>=1.38",
+]
+
+# Tells `dagster dev` where the Definitions object lives (no -m flag needed).
+[tool.dagster]
+module_name = "pipeline.definitions"
+code_location_name = "info_h420"
+
+# Lets `pip install -e .` install the dependencies above *and* make the `pipeline`
+# package importable from anywhere (notebooks, Streamlit) without touching sys.path.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["pipeline", "pipeline.assets"]

@@ -16,8 +16,8 @@ The project counts for 30% of the final grade (6/20).
 
 | # | Section | Status |
 |---|---------|--------|
-| 0 | **Download Dataset**: download `adult.data` | ☐ |
-| 1 | **Classification**: preprocessing, binarize Age, train/val/test split, train *the classifier*, evaluate on the test set | ☐ |
+| 0 | **Download Dataset**: download `adult.data` | ✅ |
+| 1 | **Classification**: preprocessing, binarize Age, train/val/test split, train *the classifier*, evaluate on the test set | ✅ |
 | 2 | **Sustainability**: SCI = ((E·I)+M)/R for training (Provider boundary) and inference (Consumer boundary), averaged over 100 loops; define R, document I and M; carbon-aware simulation in time and/or location, discuss trade-offs | ☐ |
 | 3 | **Fairness**: Age and Sex as protected attributes; pick a metric, apply a mitigation → *fair classifier*; report the metric for both | ☐ |
 | 4 | **Privacy**: Age×Sex crosstab; local differential privacy on Age and Sex (several ε) → private dataset; estimated crosstab + errors; same split as (1) → *private classifier*; impact on performance | ☐ |
@@ -29,10 +29,10 @@ The project counts for 30% of the final grade (6/20).
 
 ## Choices to fix (reused in sections 3 to 6)
 
-- Age binarization threshold: _TBD_
-- Sex encoding: _TBD_
-- Train/val/test split and random seed: _TBD_
-- Base model (*the classifier*): _TBD_
+- Age binarization threshold: `age >= 35` → 1 (close to the median of 37; most balanced Age×Sex groups)
+- Sex encoding: `Male` → 1, `Female` → 0
+- Train/val/test split and random seed: 60/20/20, stratified on (income, age_bin, sex_bin), seed 42
+- Base model (*the classifier*): one-hot encoding + `HistGradientBoostingClassifier`, hyper-parameters chosen on the validation set
 - Fairness metric and mitigation method: _TBD_
 - LDP mechanism and ε values: _TBD_
 
