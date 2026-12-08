@@ -12,6 +12,32 @@ The project counts for 30% of the final grade (6/20).
 - Direct link: https://archive.ics.uci.edu/ml/machine-learning-databases/adult/adult.data
 - The dataset is not versioned in this repo: download it locally.
 
+## How to run
+
+All commands are run from the repository root (Windows, PowerShell).
+
+1. Create the virtual environment (once):
+   ```
+   python -m venv .venv
+   ```
+2. Activate it (in every new terminal):
+   ```
+   .venv\Scripts\activate
+   ```
+3. Install the dependencies (once):
+   ```
+   pip install -e .
+   ```
+4. Run the Dagster pipeline, then open http://localhost:3000 and click **Assets > Materialize all**:
+   ```
+   dagster dev
+   ```
+   Outputs are written to `data/processed/` and `artifacts/`.
+5. Run the Streamlit app:
+   ```
+   streamlit run app/streamlit_app.py
+   ```
+
 ## Section checklist
 
 | # | Section | Status |
