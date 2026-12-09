@@ -29,6 +29,7 @@ dependencies = [
     "matplotlib>=3.8",
     "seaborn>=0.13",
     "streamlit>=1.38",
+    "plotly>=5.22",         # interactive charts of the Streamlit audit app
 ]
 
 # Tells `dagster dev` where the Definitions object lives (no -m flag needed).

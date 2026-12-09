@@ -6,6 +6,7 @@ __pycache__/
 
 # Dagster local instance (run history, logs)
 .dagster/
+.claude/
 .tmp_dagster_home_*/
 
 # Secrets / local LLM models

@@ -1,0 +1,199 @@
+"""Read the pipeline's artifacts (never retrain, never invent a number).
+
+Every reader is wrapped in @st.cache_data: files are read once per server process, so
+switching tabs or moving a slider costs no disk access. A missing file returns None and
+the view shows an empty state instead of crashing (e.g. step 5 not materialised yet).
+
+Paths and fixed choices come from src/config.py, the same module the pipeline uses.
+"""
+import json
+import math
+
+import numpy as np
+import pandas as pd
+import streamlit as st
+
+from src import config as C
+
+A = C.ARTIFACTS_DIR
+HOURS_PER_YEAR = 365 * 24
+
+
+def _json(path):
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def _parquet(path):
+    return pd.read_parquet(path) if path.exists() else None
+
+
+def _csv(path):
+    return pd.read_csv(path) if path.exists() else None
+
+
+# --------------------------------------------------------------------------- step status
+STEPS = [
+    (1, "Classification", A / "baseline" / "test_metrics.json"),
+    (2, "Sustainability", A / "sustainability" / "sci.json"),
+    (3, "Fairness", A / "fairness" / "comparison.json"),
+    (4, "Privacy", A / "privacy" / "private_classifier_metrics.csv"),
+    (5, "Privacy + fairness", A / "privacy_fairness"),
+    (6, "Explainability", A / "explainability"),
+    (7, "XAI + LLM", A / "llm"),
+]
+
+
+@st.cache_data(show_spinner=False)
+def step_status() -> list[dict]:
+    """Which steps have produced artifacts. A directory counts only if it holds files."""
+    out = []
+    for number, name, path in STEPS:
+        done = path.is_file() or (path.is_dir() and any(path.iterdir()))
+        out.append({"step": number, "name": name, "done": done})
+    return out
+
+
+# --------------------------------------------------------------------------- step 1
+@st.cache_data(show_spinner=False)
+def baseline_metrics() -> dict | None:
+    return _json(A / "baseline" / "test_metrics.json")
+
+
+@st.cache_data(show_spinner=False)
+def age_sex_counts() -> pd.DataFrame | None:
+    return _parquet(A / "data_prep" / "age_sex_crosstab.parquet")
+
+
+@st.cache_data(show_spinner=False)
+def split_summary() -> pd.DataFrame | None:
+    return _parquet(A / "data_prep" / "split_summary.parquet")
+
+
+# --------------------------------------------------------------------------- step 2
+@st.cache_data(show_spinner=False)
+def sci() -> dict | None:
+    return _json(A / "sustainability" / "sci.json")
+
+
+@st.cache_data(show_spinner=False)
+def energy() -> dict | None:
+    return _json(A / "sustainability" / "energy.json")
+
+
+@st.cache_data(show_spinner=False)
+def carbon_aware() -> dict | None:
+    return _json(A / "sustainability" / "carbon_aware.json")
+
+
+@st.cache_data(show_spinner=False)
+def locations() -> pd.DataFrame | None:
+    return _parquet(A / "sustainability" / "location.parquet")
+
+
+@st.cache_data(show_spinner=False)
+def time_profile() -> pd.DataFrame | None:
+    return _parquet(A / "sustainability" / "time_profile.parquet")
+
+
+def training_sci(energy_kwh: float, duration_s: float, intensity: float,
+                 lifetime_years: float, embodied_kg: float,
+                 resource_share: float = C.RESOURCE_SHARE) -> dict:
+    """SCI of one training run, same formula as src/assets/sustainability.py.
+
+    operational = E * I ;  embodied M = TE * (TiR / EL) * (RR / ToR)
+    Recomputed here only so the simulator can vary I and EL live.
+    """
+    operational = energy_kwh * intensity
+    embodied = embodied_kg * 1000 * (duration_s / 3600) / (lifetime_years * HOURS_PER_YEAR) * resource_share
+    return {"operational_g": operational, "embodied_g": embodied, "sci_g": operational + embodied}
+
+
+# --------------------------------------------------------------------------- step 3
+@st.cache_data(show_spinner=False)
+def fairness_comparison() -> dict | None:
+    return _json(A / "fairness" / "comparison.json")
+
+
+@st.cache_data(show_spinner=False)
+def fairness_by_group() -> pd.DataFrame | None:
+    return _parquet(A / "fairness" / "comparison_by_group.parquet")
+
+
+@st.cache_data(show_spinner=False)
+def fairness_gaps() -> pd.DataFrame | None:
+    return _parquet(A / "fairness" / "comparison_gaps.parquet")
+
+
+@st.cache_data(show_spinner=False)
+def fair_thresholds() -> pd.DataFrame | None:
+    return _parquet(A / "fairness" / "fair_thresholds.parquet")
+
+
+# --------------------------------------------------------------------------- step 4
+@st.cache_data(show_spinner=False)
+def private_metrics() -> pd.DataFrame | None:
+    return _csv(A / "privacy" / "private_classifier_metrics.csv")
+
+
+@st.cache_data(show_spinner=False)
+def crosstab_estimation() -> pd.DataFrame | None:
+    """One row per (epsilon, repetition, age_bin, sex_bin): true / noisy / estimated counts."""
+    df = _csv(A / "privacy" / "crosstab_estimation.csv")
+    if df is None:
+        return None
+    df["group"] = df["age_bin"].map(C.AGE_LABELS) + " " + df["sex_bin"].map(C.SEX_LABELS)
+    return df
+
+
+@st.cache_data(show_spinner=False)
+def crosstab_errors() -> pd.DataFrame | None:
+    """Per epsilon: MAE and RMSE (people per cell) of the de-biased estimate, plus the
+    MAE of the raw noisy counts. Averaged over the 4 cells and the LDP repetitions.
+
+    MAE and the relative error are exactly what privacy.py saved in
+    crosstab_error_summary.csv; RMSE is derived from the same per-repetition rows.
+    """
+    df = crosstab_estimation()
+    if df is None:
+        return None
+    sq = (df["estimated"] - df["true"]) ** 2
+    out = (df.assign(sq=sq)
+             .groupby("epsilon")
+             .agg(mae=("abs_error", "mean"), rel_error=("rel_error", "mean"),
+                  noisy_mae=("noisy_abs_error", "mean"), mse=("sq", "mean"),
+                  repetitions=("repetition", "nunique"))
+             .reset_index())
+    out["rmse"] = np.sqrt(out.pop("mse"))
+    return out
+
+
+def epsilons() -> list[float]:
+    """Epsilon grid actually present in the privacy artifacts (fallback: config)."""
+    pm = private_metrics()
+    if pm is not None:
+        return sorted(pm["epsilon"].dropna().unique().tolist())
+    return list(C.EPSILONS)
+
+
+def eps_label(eps: float) -> str:
+    """ln 3 is the course's example budget: name it, other values print as numbers."""
+    if abs(eps - math.log(3)) < 0.01:
+        return "ln 3 ≈ 1.10"
+    return f"{eps:g}"
+
+
+def private_row(eps: float, test_data: str) -> pd.Series | None:
+    """Metrics of the private classifier for one epsilon and one test set (private/real)."""
+    pm = private_metrics()
+    if pm is None:
+        return None
+    rows = pm[(pm["model"] == "private") & np.isclose(pm["epsilon"], eps) & (pm["test_data"] == test_data)]
+    return rows.iloc[0] if len(rows) else None
+
+
+def crosstab_error_row(eps: float) -> pd.Series | None:
+    err = crosstab_errors()
+    if err is None:
+        return None
+    rows = err[np.isclose(err["epsilon"], eps)]
+    return rows.iloc[0] if len(rows) else None

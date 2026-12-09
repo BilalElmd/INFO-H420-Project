@@ -1,0 +1,26 @@
+# Streamlit settings for the audit app (`streamlit run app/streamlit_app.py` from the repo root).
+# Colours mirror the tokens in app/styles.py, so native widgets (selects, sliders, tabs)
+# match the custom HTML components. The fonts themselves are loaded by app/styles.py.
+
+[client]
+toolbarMode = "minimal"          # no developer menu for viewers
+showErrorDetails = "full"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "dark"
+primaryColor = "#D7DBE2"          # neutral control accent: colour is reserved for meaning
+backgroundColor = "#090B10"
+secondaryBackgroundColor = "#11141D"
+textColor = "#F3F4F6"
+borderColor = "#262A35"
+baseRadius = "8px"
+showWidgetBorder = true
+font = "'Plus Jakarta Sans', system-ui, sans-serif"
+codeFont = "'JetBrains Mono', ui-monospace, monospace"
+
+[theme.sidebar]
+backgroundColor = "#0C0F15"
+secondaryBackgroundColor = "#11141D"

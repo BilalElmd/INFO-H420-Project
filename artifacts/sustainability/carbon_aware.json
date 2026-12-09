@@ -6,11 +6,11 @@
     "peak_intensity": 213.31972602739725,
     "offpeak_hour": 13,
     "offpeak_intensity": 135.9194520547945,
-    "sci_run_now_g": 0.0560356047391453,
-    "sci_carbon_aware_g": 0.05078527593169947,
+    "sci_run_now_g": 0.09010407324578648,
+    "sci_carbon_aware_g": 0.08128783240125635,
     "window_hours": 12,
     "mean_wait_hours": 6.088926940639269,
-    "reduction_pct": 9.369629955609382
+    "reduction_pct": 9.784508654210477
   },
-  "embodied_g_per_run": 0.03329565569310067
+  "embodied_g_per_run": 0.05191963281646366
 }
