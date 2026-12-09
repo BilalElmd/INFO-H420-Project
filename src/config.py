@@ -4,6 +4,7 @@ Every decision that later steps (3-6) must reuse lives here, so that
 "split the private data in the same manner as in (1)" is guaranteed by code,
 not by copy-paste.
 """
+import math
 from pathlib import Path
 
 # --------------------------------------------------------------------------- paths
@@ -84,3 +85,14 @@ CARBON_API_URL = "https://api.energy-charts.info/co2eq"
 CARBON_YEAR = 2025
 SHIFT_WINDOW_HOURS = 12   # a job may be delayed by at most 12 h (e.g. "ready by tomorrow morning")
 LOCATIONS = ["BEL", "FRA", "DEU", "NLD", "POL", "SWE", "NOR", "IRL", "ESP"]
+
+# --------------------------------------------------------------------------- step 4 choices
+# Local differential privacy on age_bin and sex_bin with randomized response.
+# Each person keeps their true answer with probability p = e^eps / (1 + e^eps), otherwise
+# they report the opposite. Small epsilon = lots of noise (strong privacy, little utility);
+# large epsilon = little noise. ln(3) ~ 1.1 is the course example (slide 22: p = 3/4).
+# Epsilon is the budget PER attribute: Age and Sex together cost 2*eps (sequential composition, slide 17).
+EPSILONS = [0.1, 0.5, 1.0, math.log(3), 2.0, 5.0]
+PRIVATE_DIR = PROCESSED_DIR / "private"   # one private data set per epsilon
+# The noise is random: the estimation error is averaged over this many independent draws.
+LDP_REPETITIONS = 20
