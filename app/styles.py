@@ -73,9 +73,10 @@ html, body, button, input, textarea, select,
 }}
 code, pre, kbd {{ font-family: var(--font-mono); }}
 
-/* Streamlit chrome: no hamburger, toolbar, decoration bar or footer. The header itself
-   stays (transparent) because it holds the button that reopens a collapsed sidebar. */
-#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"],
+/* Streamlit chrome: no hamburger, toolbar actions, decoration bar or footer. The header and
+   the toolbar itself stay (transparent): since Streamlit 1.68 the toolbar holds the
+   "Expand sidebar" button, and hiding it leaves no way to reopen a collapsed sidebar. */
+#MainMenu, footer, [data-testid="stToolbarActions"], [data-testid="stMainMenu"], [data-testid="stDecoration"],
 [data-testid="stStatusWidget"], [data-testid="stAppDeployButton"] {{ display: none !important; }}
 header[data-testid="stHeader"] {{ background: transparent; height: 2.5rem; }}
 
@@ -83,20 +84,23 @@ header[data-testid="stHeader"] {{ background: transparent; height: 2.5rem; }}
 [data-testid="stSidebar"] {{ border-inline-end: 1px solid var(--border); }}
 [data-testid="stSidebar"] .block-container, [data-testid="stSidebarContent"] {{ padding-top: 1.5rem; }}
 
-/* Tabs: thin underline navigation instead of the default red bar. */
-[data-testid="stTabs"] [role="tablist"] {{
-  gap: 1.75rem; border-bottom: 1px solid var(--border); margin-bottom: 2rem;
+/* Sidebar navigation (st.page_link): quiet rows, the current page gets a raised surface
+   and a thin left rule instead of Streamlit's default highlight. */
+[data-testid="stSidebar"] [data-testid="stPageLink"] a {{
+  border-radius: var(--radius-inner); padding: 0.4rem 0.7rem; margin: 0 0 2px 0;
+  border-inline-start: 2px solid transparent; transition: background 150ms ease-out;
 }}
-[data-testid="stTabs"] [role="tab"] {{
-  padding: 0 0 0.75rem 0; background: transparent; color: var(--muted);
-  font-weight: 500; font-size: 0.9rem; transition: color 150ms ease-out;
+[data-testid="stSidebar"] [data-testid="stPageLink"] a p {{ color: var(--muted); font-size: 0.88rem; font-weight: 500; }}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover {{ background: var(--surface); }}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover p {{ color: var(--text); }}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a[aria-current="page"],
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"] {{
+  background: var(--surface-raised); border-inline-start-color: var(--text);
 }}
-[data-testid="stTabs"] [role="tab"] p {{ font-size: 0.9rem; }}
-[data-testid="stTabs"] [role="tab"]:hover {{ color: var(--text); }}
-[data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ color: var(--text); }}
-[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{ background: var(--text); height: 1px; }}
-[data-testid="stTabs"] [data-baseweb="tab-border"] {{ display: none; }}
-[role="tab"]:focus-visible, button:focus-visible, [role="radio"]:focus-visible {{
+[data-testid="stSidebar"] [data-testid="stPageLink"] a[aria-current="page"] p {{ color: var(--text); font-weight: 600; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] details {{ border-color: var(--border); background: transparent; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary p {{ color: var(--muted); font-size: 0.8rem; font-weight: 500; }}
+a:focus-visible, button:focus-visible, [role="radio"]:focus-visible {{
   outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px;
 }}
 
@@ -144,7 +148,7 @@ header[data-testid="stHeader"] {{ background: transparent; height: 2.5rem; }}
 
 .ra-card {{
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 1.25rem 1.25rem 1.1rem; height: 100%; min-height: 172px;
+  padding: 1.15rem 1.25rem 1.05rem; height: 100%; min-height: 138px;
   display: flex; flex-direction: column; gap: 0.6rem;
 }}
 .ra-card-label {{ color: var(--muted); font-size: 0.8rem; font-weight: 500; }}
@@ -200,6 +204,14 @@ header[data-testid="stHeader"] {{ background: transparent; height: 2.5rem; }}
 .ra-side-row span:last-child {{ color: var(--text); font-family: var(--font-mono);
   font-variant-numeric: tabular-nums; text-align: end; }}
 
+.ra-takeaways {{ background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 1.1rem 1.25rem; margin-top: 2.5rem; }}
+.ra-takeaways ul {{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.55rem; }}
+.ra-takeaways li {{ display: flex; align-items: baseline; gap: 0.65rem; color: var(--text); font-size: 0.9rem;
+  line-height: 1.5; }}
+.ra-takeaways li .ra-dot {{ transform: translateY(-1px); }}
+.ra-flip {{ color: var(--warn); font-weight: 600; }}
+
 @media (prefers-reduced-motion: reduce) {{
   * {{ transition: none !important; animation: none !important; }}
 }}
@@ -250,15 +262,17 @@ def html(markup: str) -> None:
     st.html(markup)
 
 
-def header(overline: str, title: str, lede: str, badge: str = "", badge_color: str = GOOD) -> None:
+def header(overline: str, title: str, lede: str = "", badge: str = "", badge_color: str = GOOD) -> None:
+    """Page title. Keep `lede` to one line, or leave it out: this is a dashboard, not a report."""
     badge_html = (f'<span class="ra-badge"><span class="ra-dot" style="background:{badge_color}"></span>'
-                  f'{escape(badge)}</span>') if badge else ""
+                  f'{badge}</span>') if badge else ""
+    lede_html = f'<p class="ra-lede">{lede}</p>' if lede else ""
     html(f"""
 <div class="ra-header">
   <div>
     <p class="ra-overline">{escape(overline)}</p>
     <h1 class="ra-title">{escape(title)}</h1>
-    <p class="ra-lede">{lede}</p>
+    {lede_html}
   </div>
   {badge_html}
 </div>""")
@@ -269,14 +283,17 @@ def section(title: str, text: str = "") -> None:
     html(f'<div class="ra-section"><h3>{escape(title)}</h3>{para}</div>')
 
 
-def delta(value: float, fmt: str, good_when: str = "down", suffix: str = "") -> str:
+def delta(value: float, fmt: str, good_when: str = "down", suffix: str = "", tol: float = 0.0) -> str:
     """Coloured, signed delta. good_when says which direction is an improvement.
 
     A value that rounds to zero at the displayed precision is neutral (no green "+0.0").
+    `tol`: below this absolute size the delta is shown signed but grey (within noise).
     """
     digits = int(fmt.split(".")[-1].rstrip("f")) if "." in fmt else 0
     if round(value, digits) == 0:
         return f'<span class="ra-delta" style="color:{MUTED}">±{0:{fmt.lstrip("+")}}{suffix}</span>'
+    if abs(value) < tol:
+        return f'<span class="ra-delta" style="color:{MUTED}">{value:+{fmt}}{suffix}</span>'
     if (value < 0) == (good_when == "down"):
         color = GOOD
     else:
@@ -319,15 +336,16 @@ def card_grid(cards: list[str]) -> None:
             html(card)
 
 
-def stat_row(stats: list[tuple[str, str, str]]) -> None:
-    """A strip of small stats: [(label, value, note), ...]."""
+def stat_row(stats: list[tuple[str, str, str]], min_width: int = 150) -> None:
+    """A strip of small stats: [(label, value, note), ...]. Cells wrap below `min_width` px."""
     cells = "".join(
         f'<div class="ra-stat"><span class="ra-stat-label">{escape(label)}</span>'
         f'<span class="ra-stat-value">{value}</span>'
         f'<span class="ra-stat-note">{note}</span></div>'
         for label, value, note in stats
     )
-    html(f'<div class="ra-stat-row">{cells}</div>')
+    html(f'<div class="ra-stat-row" style="grid-template-columns:repeat(auto-fit, minmax({min_width}px, 1fr))">'
+         f'{cells}</div>')
 
 
 def note(text: str) -> None:
@@ -348,9 +366,26 @@ def table(columns: list[tuple[str, bool]], rows: list[list[str]]) -> None:
 
 
 def empty_state(title: str, text: str, command: str = "") -> str:
-    cmd = f"<p>Pour le produire : <code>{escape(command)}</code></p>" if command else ""
+    cmd = f"<p>To produce it: <code>{escape(command)}</code></p>" if command else ""
     return f'<div class="ra-empty"><h4>{escape(title)}</h4><p>{text}</p>{cmd}</div>'
 
 
 def mono(text: str) -> str:
     return f'<span class="ra-mono">{text}</span>'
+
+
+def takeaways(items: list[tuple[str, str]]) -> None:
+    """Closing summary card: [(colour, one short sentence), ...]. Replaces st.info/st.success."""
+    rows = "".join(f'<li><span class="ra-dot" style="background:{color}"></span><span>{text}</span></li>'
+                   for color, text in items)
+    html(f'<div class="ra-takeaways"><p class="ra-overline">Takeaways</p><ul>{rows}</ul></div>')
+
+
+# --------------------------------------------------------------------------- number formats
+# English conventions everywhere: comma thousands separator, no space before "%".
+def num(x: float, digits: int = 0) -> str:
+    return f"{x:,.{digits}f}"
+
+
+def pct(fraction: float, digits: int = 1) -> str:
+    return f"{100 * fraction:.{digits}f}%"

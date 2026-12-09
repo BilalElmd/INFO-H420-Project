@@ -146,25 +146,40 @@ def crosstab_estimation() -> pd.DataFrame | None:
 
 
 @st.cache_data(show_spinner=False)
-def crosstab_errors() -> pd.DataFrame | None:
-    """Per epsilon: MAE and RMSE (people per cell) of the de-biased estimate, plus the
-    MAE of the raw noisy counts. Averaged over the 4 cells and the LDP repetitions.
+def true_crosstab() -> pd.DataFrame | None:
+    """Real Age x Sex counts: rows age_bin (0/1), columns sex_bin ("0"/"1" as read from CSV)."""
+    path = A / "privacy" / "true_crosstab.csv"
+    return pd.read_csv(path, index_col="age_bin") if path.exists() else None
 
-    MAE and the relative error are exactly what privacy.py saved in
-    crosstab_error_summary.csv; RMSE is derived from the same per-repetition rows.
+
+@st.cache_data(show_spinner=False)
+def crosstab_summary() -> pd.DataFrame | None:
+    """One row per epsilon: abs_error, rel_error (fraction), noisy_abs_error, averaged by
+    privacy.py over the 4 cells and the LDP_REPETITIONS draws."""
+    return _csv(A / "privacy" / "crosstab_error_summary.csv")
+
+
+@st.cache_data(show_spinner=False)
+def flipped_sample(eps: float) -> dict | None:
+    """Compare the private data set of one epsilon with the real data, person by person.
+
+    The private parquet files live in data/processed/private/ (asset private_datasets, seed 42);
+    only age_bin and sex_bin differ from adult_clean.parquet, joined on row_id.
+    Returns the share of flipped ages / sexes and the first 10 people for a preview.
     """
-    df = crosstab_estimation()
-    if df is None:
+    private_path = C.PRIVATE_DIR / f"adult_private_eps_{eps:.2f}.parquet"
+    clean_path = C.PROCESSED_DIR / "adult_clean.parquet"
+    if not (private_path.exists() and clean_path.exists()):
         return None
-    sq = (df["estimated"] - df["true"]) ** 2
-    out = (df.assign(sq=sq)
-             .groupby("epsilon")
-             .agg(mae=("abs_error", "mean"), rel_error=("rel_error", "mean"),
-                  noisy_mae=("noisy_abs_error", "mean"), mse=("sq", "mean"),
-                  repetitions=("repetition", "nunique"))
-             .reset_index())
-    out["rmse"] = np.sqrt(out.pop("mse"))
-    return out
+    cols = ["row_id", "age_bin", "sex_bin"]
+    both = pd.read_parquet(clean_path, columns=cols).merge(
+        pd.read_parquet(private_path, columns=cols), on="row_id", suffixes=("_true", "_private"))
+    return {
+        "age_flipped": float((both["age_bin_true"] != both["age_bin_private"]).mean()),
+        "sex_flipped": float((both["sex_bin_true"] != both["sex_bin_private"]).mean()),
+        "n": len(both),
+        "preview": both.sort_values("row_id").head(10).reset_index(drop=True),
+    }
 
 
 def epsilons() -> list[float]:
@@ -192,7 +207,7 @@ def private_row(eps: float, test_data: str) -> pd.Series | None:
 
 
 def crosstab_error_row(eps: float) -> pd.Series | None:
-    err = crosstab_errors()
+    err = crosstab_summary()
     if err is None:
         return None
     rows = err[np.isclose(err["epsilon"], eps)]
