@@ -84,3 +84,22 @@ CARBON_API_URL = "https://api.energy-charts.info/co2eq"
 CARBON_YEAR = 2025
 SHIFT_WINDOW_HOURS = 12   # a job may be delayed by at most 12 h (e.g. "ready by tomorrow morning")
 LOCATIONS = ["BEL", "FRA", "DEU", "NLD", "POL", "SWE", "NOR", "IRL", "ESP"]
+
+# --------------------------------------------------------------------------- step 3 choices
+# Fairness notion: EQUAL OPPORTUNITY = same true positive rate (TPR) in every group, i.e.
+# among people who really earn >50K, each group has the same chance of being detected.
+# (Demographic parity would force equal >50K prediction rates although real rates differ
+# a lot by age; it is reported for information only.)
+# Groups: the 4 Age x Sex combinations (intersectional), so no sub-group is hidden.
+#
+# Mitigation: post-processing with fairlearn's ThresholdOptimizer = one decision threshold
+# per group, fitted on the VALIDATION set on top of the unchanged step-1 classifier.
+FAIRNESS_CONSTRAINT = "true_positive_rate_parity"
+FAIRNESS_OBJECTIVE = "accuracy_score"   # among fair threshold choices, keep the most accurate
+
+# Ways of grouping people when we report fairness metrics.
+FAIRNESS_GROUPINGS = {"age": ["age_bin"], "sex": ["sex_bin"], "age_x_sex": SENSITIVE}
+
+# Groups are small (only 60 young women earn >50K in the test set): we bootstrap the test
+# set to give a 95% confidence interval on the TPR gap instead of a single number.
+N_BOOTSTRAP = 500

@@ -10,8 +10,8 @@ privacy and explainability. Deliverable: a short report justifying every choice 
   readable and commented on the *why*, prefer simple explicit code over clever abstractions.
 - Work **one step at a time**. Never implement a future step unless explicitly asked.
   Placeholder modules (`fairness.py`, `privacy.py`, `explainability.py`, `streamlit_app.py`) contain only a docstring until their step starts.
-- Every project-wide choice lives in `pipeline/config.py`. Later steps import it; never hard-code a threshold, seed or feature list elsewhere.
-- All classifiers (baseline, fair, private, private+fair) are trained through `pipeline/ml.py` (`build_pipeline`, `train_classifier`, `evaluate`) so they are trained "in the same manner".
+- Every project-wide choice lives in `src/config.py`. Later steps import it; never hard-code a threshold, seed or feature list elsewhere.
+- All classifiers (baseline, fair, private, private+fair) are trained through `src/ml.py` (`build_pipeline`, `train_classifier`, `evaluate`; fairness helpers `fit_fair_classifier`, `predict_fair`, `fairness_gaps`) so they are trained "in the same manner".
 - The test set is used only for final evaluation, never for model selection (that's the validation set).
 - Privacy (LDP / randomized response + de-biasing) is implemented by hand in `numpy`, not with a library.
 - Do not commit `data/`, `artifacts/`, `.dagster/`, `.venv/`, `.env`, or LLM model files.
@@ -19,7 +19,7 @@ privacy and explainability. Deliverable: a short report justifying every choice 
 ## Stack
 
 Python 3.11+ (developed on 3.14) in a standard `venv`; dependencies declared in `pyproject.toml`
-and installed with `pip install -e .` (editable: `pipeline` is importable from notebooks and Streamlit). Dagster (software-defined assets),
+and installed with `pip install -e .` (editable: `src` is importable from notebooks and Streamlit). Dagster (software-defined assets),
 pandas/numpy/scikit-learn/joblib, codecarbon+psutil (step 2), fairlearn (3, 5), shap (6),
 `openai` client pointing to a local LLM — Ollama `http://localhost:11434/v1` or LM Studio `http://localhost:1234/v1` (7),
 jupyter/matplotlib/seaborn, streamlit (reads saved artifacts, never retrains).
@@ -32,7 +32,7 @@ py -3.14 -m venv .venv                    # once (any Python >= 3.11)
 pip install -e .                          # install dependencies from pyproject.toml
 $env:DAGSTER_HOME = "$PWD\.dagster"; New-Item -ItemType Directory -Force .dagster | Out-Null
 dagster dev                               # UI on http://localhost:3000, materialize assets there
-dagster asset materialize -m pipeline.definitions --select raw_adult,clean_adult,adult_splits,baseline_classifier,baseline_test_metrics
+dagster asset materialize -m src.definitions --select raw_adult,clean_adult,adult_splits,baseline_classifier,baseline_test_metrics,baseline_fairness,fair_classifier,fairness_comparison
 ```
 
 (On Windows do not pass `--select '*'`: the `*` is expanded as a file glob.)
@@ -43,13 +43,14 @@ Assets write their outputs to disk and downstream assets read those files (`deps
 notebooks and Streamlit can reuse the exact same files without re-running anything.
 
 ```
-pipeline/
+src/
   config.py              paths + every fixed choice (seed, Age threshold, features, split sizes)
   ml.py                  shared model pipeline, grid search on validation, metrics
   definitions.py         Dagster Definitions (only modules of finished steps are registered)
   assets/data_prep.py    raw_adult -> clean_adult -> adult_splits                (steps 0, 1)
   assets/baseline.py     baseline_classifier -> baseline_test_metrics            (step 1; step 2 later)
-  assets/fairness.py     step 3 (todo)      assets/privacy.py   steps 4, 5 (todo)
+  assets/sustainability.py sci_energy -> sci_scores -> carbon_aware_simulation (step 2)
+  assets/fairness.py     baseline_fairness, fair_classifier -> fairness_comparison (step 3)      assets/privacy.py   steps 4, 5 (todo)
   assets/explainability.py step 6 (todo)    app/streamlit_app.py step 7 (todo)
 notebooks/               01_free_exploration (step 8), 02_report_figures
 data/raw/                adult.zip / adult.data       data/processed/   parquet tables + split_ids
@@ -93,7 +94,26 @@ Step 2 results (i3-1115G4): training 16.8 s, 1.25e-4 kWh/run → SCI 0.052 gCO�
 inference 5.4e-5 gCO₂e / 1,000 predictions. Time shift −9.4% (avg wait 6.1 h; 13 h vs 21 h: −16%);
 location from +105% (POL) to −29% (NOR), floored by M.
 
+## Step 3 choices (fairness) — `src/assets/fairness.py`
+
+Assets: `baseline_fairness` (per-group metrics of the classifier) · `fair_classifier` (ThresholdOptimizer
+fitted on val) → `fairness_comparison` (test: both classifiers, gaps, bootstrap CI). Outputs in `artifacts/fairness/`.
+
+| Choice | Value | Why |
+|---|---|---|
+| Metric | equal opportunity = TPR gap (max − min over groups) | income gaps by age are partly real (career); demographic parity would force equal >50K rates. DP, FPR gap and 80%-rule ratio reported for information |
+| Groups | 4 Age×Sex groups (intersectional); age-only and sex-only also reported | per-attribute view hides young men (worst TPR) |
+| Mitigation | post-processing, fairlearn `ThresholdOptimizer(constraints="true_positive_rate_parity", objective="accuracy_score", prefit=True)` on the val set | course slides 16-19 (per-group thresholds); step-1 model unchanged; val kept free in step 1 for this |
+| Randomness | predictions with `random_state=SEED`; gap also averaged over 20 seeds | ThresholdOptimizer randomises between 2 thresholds per group |
+| Uncertainty | 500-sample bootstrap 95% CI of the TPR gap on test | only 60 young women earn >50K in test |
+
+Step 3 results (test): classifier acc 0.873, TPR gap age×sex 0.276 [CI 0.20–0.34] (age 0.233, sex 0.049).
+Fair classifier acc 0.868, balanced acc 0.770, recall 0.669→0.581; TPR gap age×sex 0.179 [CI 0.12–0.30], 0.141 mean over
+20 seeds (age 0.012, sex 0.144 ↑). On val (where thresholds are fitted) the gap is ~0.02: the residual test gap is
+small-group noise. Parity is reached partly by *levelling down*: older men TPR 0.725→0.561 (threshold ≈0.65).
+Alternative `objective="balanced_accuracy_score"` (not used): TPR gap 0.093, all TPR ≥0.81, but acc 0.834 and FPR gap 0.22.
+
 ## Step status
 
-0 ✅ download · 1 ✅ classification · 2 ✅ sustainability (SCI, carbon-aware) · 3 ☐ fairness ·
+0 ✅ download · 1 ✅ classification · 2 ✅ sustainability (SCI, carbon-aware) · 3 ✅ fairness ·
 4 ☐ privacy (LDP) · 5 ☐ privacy+fairness · 6 ☐ explainability · 7 ☐ XAI + local LLM · 8 ☐ free exploration · report ☐
