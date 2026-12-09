@@ -8,6 +8,10 @@ Everything shown here is read from files produced by the Dagster `privacy` group
     artifacts/privacy/true_crosstab.csv, crosstab_estimation.csv, crosstab_error_summary.csv,
     private_classifier_metrics.csv, and data/processed/private/adult_private_eps_*.parquet.
 In the CSVs ε is rounded to 2 decimals (ln 3 -> 1.1), so filters use np.isclose.
+
+Page order follows the brief: (1) true crosstab, (2) private data for the ε chosen on this
+page, (3) crosstab estimated from private data + error, (4) private classifier vs baseline.
+The private classifier is evaluated on the private test set only (noisy age / sex).
 """
 import math
 
@@ -68,19 +72,38 @@ def _true_table(true) -> None:
            f'Age split at {C.AGE_THRESHOLD}, as everywhere in the project.</p>')
 
 
+def _true_section(true) -> None:
+    S.section("1 · True age × sex crosstab",
+              "How many people fall in each combination of the two sensitive attributes, "
+              "before any privacy mechanism.")
+    left, _ = st.columns([0.5, 0.5], gap="large")
+    with left:
+        _true_table(true)
+
+
 def _crosstab(eps: float) -> None:
-    est, true = D.crosstab_estimation(), D.true_crosstab()
+    est = D.crosstab_estimation()
     # repetition 0 is the private data set saved on disk (the one the classifier is trained on).
     sel = est[np.isclose(est["epsilon"], round(eps, 2)) & (est["repetition"] == 0)]
     sel = sel.sort_values(["age_bin", "sex_bin"])
     cells = [f"{AGE[a]} · {SEX[s]}" for a, s in zip(sel["age_bin"], sel["sex_bin"])]
 
-    S.section(f"Age × sex crosstab · ε = {D.eps_label(eps)}",
-              "Saved private data set: the raw noisy count is biased, the de-biased estimate corrects it.")
-    left, right = st.columns([0.4, 0.6], gap="large")
+    S.section(f"3 · Crosstab estimated from private data · ε = {D.eps_label(eps)}",
+              "Counting directly on the private data is biased (noise moves people between cells); "
+              "the de-biased estimate corrects it using the known p.")
+    rows = []
+    for cell, r in zip(cells, sel.itertuples()):
+        rel = r.rel_error
+        color = S.GOOD if rel < 0.02 else (S.WARN if rel < 0.10 else S.BAD)
+        rows.append([cell, S.num(r.true), S.num(r.noisy), S.num(r.estimated),
+                     f'<span style="color:{color}">{S.pct(rel, 2 if rel < 0.01 else 1)}</span>'])
+    left, right = st.columns([0.45, 0.55], gap="large")
     with left:
-        if true is not None:
-            _true_table(true)
+        S.table([("Cell", False), ("True", True), ("Noisy", True), ("Estimated", True),
+                 ("Relative error", True)], rows)
+        if (sel["estimated"] < 0).any():
+            S.html(f'<p class="ra-stat-note" style="margin-top:0.6rem;color:{S.BAD}">At this ε the estimate is '
+                   'meaningless (counts can even be negative): too much noise to recover anything.</p>')
     with right:
         fig = go.Figure()
         for col, (name, color) in SERIES.items():
@@ -93,22 +116,11 @@ def _crosstab(eps: float) -> None:
         fig.add_hline(y=0, line=dict(color=S.DECOR, width=1))
         S.show_fig(fig, "ldp_crosstab_bars")
 
-    rows = []
-    for cell, r in zip(cells, sel.itertuples()):
-        rel = r.rel_error
-        color = S.GOOD if rel < 0.02 else (S.WARN if rel < 0.10 else S.BAD)
-        rows.append([cell, S.num(r.true), S.num(r.noisy), S.num(r.estimated),
-                     f'<span style="color:{color}">{S.pct(rel, 2 if rel < 0.01 else 1)}</span>'])
-    S.table([("Cell", False), ("True", True), ("Noisy", True), ("Estimated", True), ("Relative error", True)], rows)
-    if (sel["estimated"] < 0).any():
-        S.html(f'<p class="ra-stat-note" style="margin-top:0.6rem;color:{S.BAD}">At this ε the estimate is '
-               'meaningless (counts can even be negative): too much noise to recover anything.</p>')
-
 
 # --------------------------------------------------------------------------- error vs ε
 def _error_curves(eps: float) -> None:
     summ = D.crosstab_summary().sort_values("epsilon")
-    S.section("Estimation error vs ε", f"Mean over 4 cells and {C.LDP_REPETITIONS} noise draws; both axes log.")
+    S.section("Estimation error vs ε (all budgets)", f"Mean over 4 cells and {C.LDP_REPETITIONS} noise draws; both axes log.")
     c1, c2 = st.columns(2, gap="medium")
     with c1:
         fig = go.Figure(go.Scatter(
@@ -142,15 +154,14 @@ def _error_curves(eps: float) -> None:
 
 
 # --------------------------------------------------------------------------- classifier
-def _classifier(eps: float, test_data: str) -> None:
+def _classifier(eps: float) -> None:
     pm = D.private_metrics()
     base = pm[pm["model"] == "baseline"].iloc[0]
-    priv = pm[(pm["model"] == "private") & (pm["test_data"] == test_data)].sort_values("epsilon")
+    priv = pm[(pm["model"] == "private") & (pm["test_data"] == "private")].sort_values("epsilon")
     row = priv[np.isclose(priv["epsilon"], round(eps, 2))]
-    test_name = "private" if test_data == "private" else "real"
-
-    S.section("Private classifier vs baseline",
-              f"Same split, same training; tested on {test_name} age / sex. Baseline = step 1 classifier.")
+    S.section("4 · Private classifier vs baseline",
+              "Same split, same training as step 1; only age / sex are noisy. Tested on the private "
+              "test set. Baseline = step 1 classifier.")
     if len(row):
         r = row.iloc[0]
         S.card_grid([S.kpi_card(f"{label} · ε = {D.eps_label(eps)}", f"{r[m]:.3f}", "",
@@ -187,14 +198,16 @@ def _classifier(eps: float, test_data: str) -> None:
         cells = ["Private", D.eps_label(r.epsilon)] + [f"{getattr(r, m):.3f}" for m in METRICS]
         rows.append([f"<strong>{c}</strong>" for c in cells] if bold else cells)
     S.table([("Model", False), ("ε", False)] + [(label, True) for label in METRICS.values()], rows)
-    S.html(f'<p class="ra-stat-note" style="margin-top:0.6rem">Test set: {test_name} data '
-           '(switch in the sidebar). Baseline is always tested on real data.</p>')
+    S.html('<p class="ra-stat-note" style="margin-top:0.6rem">Private classifier tested on the private '
+           'test set; baseline tested on the real test set. Differences below ±0.004 are within '
+           'sampling noise (6,513 test people).</p>')
 
 
 # --------------------------------------------------------------------------- sample
 def _sample(eps: float, flips: dict) -> None:
-    S.section("Sample · first 10 people", f"Declared values after randomized response at ε = {D.eps_label(eps)}; "
-              "flipped answers in amber.")
+    S.section(f"2 · What the private data look like · ε = {D.eps_label(eps)}",
+              "First 10 people: true value vs value declared after randomized response. "
+              "Answers that were flipped by the noise are highlighted in orange.")
 
     def cell(true_v, private_v, labels):
         text = labels[private_v]
@@ -207,13 +220,21 @@ def _sample(eps: float, flips: dict) -> None:
              ("Declared sex", False)], rows)
 
 
+def _eps_selector() -> float:
+    """Privacy budget chosen on this page only (it does not affect the other pages)."""
+    grid = D.epsilons()
+    default = min(grid, key=lambda e: abs(e - 1.1))   # ln 3, the course's example budget
+    eps = st.select_slider("Privacy budget ε (per attribute)", options=grid, value=default,
+                           format_func=D.eps_label, key="privacy_eps",
+                           help="Smaller ε = more noise = stronger protection. Sections 2 and 3 and "
+                                "the highlighted points in the charts follow this choice.")
+    return eps
+
+
 def render(ctx: dict) -> None:
-    eps, test_data = ctx["eps"], ctx["test_data"]
-    p = _p(eps)
-    S.header("Step 4", "Privacy & LDP",
-             "Randomized response on age and sex: smaller ε, more noise, stronger protection.",
-             badge=f'ε = <span class="ra-mono">{D.eps_label(eps)}</span> · p = <span class="ra-mono">{S.pct(p)}</span>',
-             badge_color=S.WARN)
+    S.header("Step 4", "Privacy",
+             "Local differential privacy (randomized response) on age and sex: smaller ε, "
+             "more noise, stronger protection.")
     if D.crosstab_estimation() is None or D.private_metrics() is None or D.crosstab_summary() is None:
         S.html(S.empty_state(
             "No private data yet", "Step 4 assets have not been materialised.",
@@ -221,13 +242,18 @@ def render(ctx: dict) -> None:
             "crosstab_estimation,private_classifiers"))
         return
 
+    true = D.true_crosstab()
+    if true is not None:
+        _true_section(true)
+
+    eps = _eps_selector()
     flips = D.flipped_sample(round(eps, 2))
     _kpis(eps, flips, D.crosstab_error_row(eps))
-    _crosstab(eps)
-    _error_curves(eps)
-    _classifier(eps, test_data)
     if flips:
         _sample(eps, flips)
+    _crosstab(eps)
+    _error_curves(eps)
+    _classifier(eps)
 
     S.takeaways([
         (S.BAD, "ε = 0.1: strong protection, but the crosstab estimate is unusable."),

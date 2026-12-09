@@ -8,9 +8,10 @@ Layout:
     views/*.py       one module per page, each with render(ctx)
 
 Navigation: st.navigation registers the pages but is hidden (position="hidden"), and the
-sidebar draws its own st.page_link list. That lets us put the brand above the links and the
-global controls (ε, private/real test data) right under them, on every page. The controls
-are read *before* the page runs, so their values reach every view through `ctx`.
+sidebar draws its own st.page_link list, so the brand sits above the links. The sidebar only
+holds navigation and the dataset / pipeline expanders: the privacy budget ε is chosen inside
+the Privacy page. `ctx` still passes a fixed ε (ln 3, the course example) and the private
+test set to the Overview summary cards.
 """
 import streamlit as st
 
@@ -38,7 +39,7 @@ PAGES = [
     _page(overview, "Overview", "overview", default=True),
     _page(sustainability, "Performance & Green AI", "performance"),
     _page(fairness, "Fairness", "fairness"),
-    _page(privacy, "Privacy & LDP", "privacy"),
+    _page(privacy, "Privacy", "privacy"),
     _page(lab, "Audit & XAI", "lab"),
 ]
 
@@ -50,17 +51,6 @@ def sidebar() -> dict:
                'Responsible AI audit</p>')
         for page in PAGES:
             st.page_link(page)
-
-        S.html('<div class="ra-side-block" style="margin-bottom:0.25rem"><p class="ra-overline">Controls</p></div>')
-        grid = D.epsilons()
-        default = min(grid, key=lambda e: abs(e - 1.1))   # ln 3, the course's example budget
-        eps = st.select_slider("Privacy budget ε", options=grid, value=default,
-                               format_func=D.eps_label, key="global_eps",
-                               help="Per attribute (age, sex). Smaller ε = more noise = stronger protection.")
-        test_data = st.segmented_control(
-            "Private classifier tested on", ["private", "real"], default="private", required=True,
-            format_func={"private": "Private data", "real": "Real data"}.get, key="global_test",
-            help="Private: what an analyst would see. Real: true age and sex (auditor view).")
 
         counts, splits = D.age_sex_counts(), D.split_summary()
         if counts is not None and splits is not None:
@@ -82,7 +72,10 @@ def sidebar() -> dict:
                 for s in status))
         if D.baseline_metrics() is None:
             S.html('<p class="ra-stat-note">Run the Dagster pipeline to produce the artifacts.</p>')
-    return {"eps": eps, "test_data": test_data}
+    # Fixed values for the Overview cards (the Privacy page has its own ε selector).
+    grid = D.epsilons()
+    eps = min(grid, key=lambda e: abs(e - 1.1))   # ln 3, the course's example budget
+    return {"eps": eps, "test_data": "private"}
 
 
 S.inject_css()
