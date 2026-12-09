@@ -1,0 +1,85 @@
+{
+  "classifier": {
+    "performance": {
+      "n": 6513,
+      "accuracy": 0.8725625671733456,
+      "balanced_accuracy": 0.8029382235917999,
+      "precision": 0.7718910963944077,
+      "recall": 0.668578712555768,
+      "f1": 0.7165300546448088,
+      "confusion_matrix": {
+        "tn": 4634,
+        "fp": 310,
+        "fn": 520,
+        "tp": 1049
+      },
+      "majority_class_accuracy": 0.7590971902349148
+    },
+    "gaps": {
+      "age": {
+        "TPR_gap": 0.23295877578823415,
+        "FPR_gap": 0.087003436138116,
+        "selection_rate_gap": 0.24619655314580946,
+        "selection_rate_ratio": 0.21812535480366002
+      },
+      "sex": {
+        "TPR_gap": 0.048800335677139595,
+        "FPR_gap": 0.07092718166574428,
+        "selection_rate_gap": 0.18344110510639466,
+        "selection_rate_ratio": 0.31889286443034554
+      },
+      "age_x_sex": {
+        "TPR_gap": 0.2755343233183684,
+        "FPR_gap": 0.14303714470794557,
+        "selection_rate_gap": 0.3489041365626089,
+        "selection_rate_ratio": 0.11468542219147547
+      }
+    },
+    "TPR_gap_age_x_sex_95ci": [
+      0.2032914211512844,
+      0.34243257103889413
+    ]
+  },
+  "fair_classifier": {
+    "performance": {
+      "n": 6513,
+      "accuracy": 0.8678028558268079,
+      "balanced_accuracy": 0.7699999071822384,
+      "precision": 0.8172043010752689,
+      "recall": 0.5812619502868069,
+      "f1": 0.6793296089385474,
+      "confusion_matrix": {
+        "tn": 4740,
+        "fp": 204,
+        "fn": 657,
+        "tp": 912
+      },
+      "majority_class_accuracy": 0.7590971902349148
+    },
+    "gaps": {
+      "age": {
+        "TPR_gap": 0.011532429678053013,
+        "FPR_gap": 0.01994898172980221,
+        "selection_rate_gap": 0.14176684673290774,
+        "selection_rate_ratio": 0.39028730144952695
+      },
+      "sex": {
+        "TPR_gap": 0.14374992053098024,
+        "FPR_gap": 0.023119753929620727,
+        "selection_rate_gap": 0.10480349624028922,
+        "selection_rate_ratio": 0.49127122482024427
+      },
+      "age_x_sex": {
+        "TPR_gap": 0.17871148459383746,
+        "FPR_gap": 0.04037044644220794,
+        "selection_rate_gap": 0.20883795271490097,
+        "selection_rate_ratio": 0.232005782339991
+      }
+    },
+    "TPR_gap_age_x_sex_95ci": [
+      0.1182194770300777,
+      0.30188299848260336
+    ],
+    "TPR_gap_age_x_sex_mean_20_seeds": 0.14085163610898901
+  }
+}

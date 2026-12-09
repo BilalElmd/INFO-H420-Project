@@ -1,0 +1,38 @@
+[
+  {
+    "learning_rate": 0.05,
+    "max_leaf_nodes": 15,
+    "val_roc_auc": 0.9219679414544943,
+    "val_accuracy": 0.867014742014742
+  },
+  {
+    "learning_rate": 0.05,
+    "max_leaf_nodes": 31,
+    "val_roc_auc": 0.9227386267006802,
+    "val_accuracy": 0.8679361179361179
+  },
+  {
+    "learning_rate": 0.05,
+    "max_leaf_nodes": 63,
+    "val_roc_auc": 0.9219850333944257,
+    "val_accuracy": 0.8676289926289926
+  },
+  {
+    "learning_rate": 0.1,
+    "max_leaf_nodes": 15,
+    "val_roc_auc": 0.9237123512936729,
+    "val_accuracy": 0.8668611793611793
+  },
+  {
+    "learning_rate": 0.1,
+    "max_leaf_nodes": 31,
+    "val_roc_auc": 0.9219536874215706,
+    "val_accuracy": 0.8685503685503686
+  },
+  {
+    "learning_rate": 0.1,
+    "max_leaf_nodes": 63,
+    "val_roc_auc": 0.9189810443291393,
+    "val_accuracy": 0.8673218673218673
+  }
+]

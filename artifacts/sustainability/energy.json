@@ -1,0 +1,31 @@
+{
+  "training": {
+    "loops": 100,
+    "duration_s_total": 1680.0188767001964,
+    "duration_s_per_loop": 16.800188767001963,
+    "energy_kwh_total": 0.012528921186396126,
+    "energy_kwh_per_loop": 0.00012528921186396127,
+    "cpu_energy_kwh_total": 0.00786739229416701,
+    "ram_energy_kwh_total": 0.004661528892229157,
+    "cpu_power_w": 16.857619903342425,
+    "ram_power_w": 10.0,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
+    "tracking_mode": "machine",
+    "os": "Windows-10-10.0.26300-SP0"
+  },
+  "inference": {
+    "loops": 100,
+    "duration_s_total": 11.053541499888524,
+    "duration_s_per_loop": 0.11053541499888525,
+    "energy_kwh_total": 8.675069749960254e-05,
+    "energy_kwh_per_loop": 8.675069749960255e-07,
+    "cpu_energy_kwh_total": 5.6181050832999996e-05,
+    "ram_energy_kwh_total": 3.056964666660254e-05,
+    "cpu_power_w": 17.840915603794723,
+    "ram_power_w": 10.0,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
+    "tracking_mode": "machine",
+    "os": "Windows-10-10.0.26300-SP0",
+    "predictions_per_loop": 6513
+  }
+}

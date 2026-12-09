@@ -1,0 +1,16 @@
+{
+  "time_shift": {
+    "year": 2025,
+    "mean_intensity": 181.49965753424658,
+    "peak_hour": 21,
+    "peak_intensity": 213.31972602739725,
+    "offpeak_hour": 13,
+    "offpeak_intensity": 135.9194520547945,
+    "sci_run_now_g": 0.0560356047391453,
+    "sci_carbon_aware_g": 0.05078527593169947,
+    "window_hours": 12,
+    "mean_wait_hours": 6.088926940639269,
+    "reduction_pct": 9.369629955609382
+  },
+  "embodied_g_per_run": 0.03329565569310067
+}

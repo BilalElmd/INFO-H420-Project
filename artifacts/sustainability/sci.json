@@ -1,0 +1,22 @@
+{
+  "training": {
+    "R": "1 training run (6-fit sweep + selection)",
+    "operational_g": 0.018770829721458677,
+    "embodied_g": 0.03329565569310067,
+    "sci_g": 0.05206648541455934
+  },
+  "inference": {
+    "R": "1000 predictions",
+    "operational_g": 1.9955457545509677e-05,
+    "embodied_g": 3.363518171785029e-05,
+    "sci_g": 5.3590639263359973e-05
+  },
+  "assumptions": {
+    "country": "BEL",
+    "I_g_per_kwh": 149.82,
+    "embodied_kg": 250,
+    "lifetime_years": 4,
+    "resource_share": 1.0,
+    "loops": 100
+  }
+}
