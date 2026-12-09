@@ -14,6 +14,10 @@ privacy and explainability. Deliverable: a short report justifying every choice 
 - All classifiers (baseline, fair, private, private+fair) are trained through `src/ml.py` (`build_pipeline`, `train_classifier`, `evaluate`; fairness helpers `fit_fair_classifier`, `predict_fair`, `fairness_gaps`) so they are trained "in the same manner".
 - The test set is used only for final evaluation, never for model selection (that's the validation set).
 - Privacy (LDP / randomized response + de-biasing) is implemented by hand in `numpy`, not with a library.
+- **Outputs feed the Streamlit app (step 7)**: every asset saves tidy files under `artifacts/<step>/` that plain
+  pandas can read without Dagster: `.parquet` tables with readable labels (`group` = "younger (<35) men", from
+  `C.AGE_LABELS` / `C.SEX_LABELS`) next to the 0/1 codes, long format for plotting (one row per model/group/metric),
+  `.json` for small summaries, `.joblib` for models. Streamlit never retrains.
 - Do not commit `data/`, `artifacts/`, `.dagster/`, `.venv/`, `.env`, or LLM model files.
 
 ## Stack
@@ -48,6 +52,7 @@ src/
   ml.py                  shared model pipeline, grid search on validation, metrics
   definitions.py         Dagster Definitions (only modules of finished steps are registered)
   assets/data_prep.py    raw_adult -> clean_adult -> adult_splits                (steps 0, 1)
+                         + artifacts/data_prep/: missing_values, age_sex_crosstab, split_summary (.parquet)
   assets/baseline.py     baseline_classifier -> baseline_test_metrics            (step 1; step 2 later)
   assets/sustainability.py sci_energy -> sci_scores -> carbon_aware_simulation (step 2)
   assets/fairness.py     baseline_fairness, fair_classifier -> fairness_comparison (step 3)      assets/privacy.py   steps 4, 5 (todo)
@@ -62,7 +67,7 @@ artifacts/<step>/        models (.joblib), metrics (.json), tables (.parquet), S
 | Choice | Value | Why |
 |---|---|---|
 | Data | `adult.data` only (32,561 rows); `adult.test` unused | brief asks us to split the data ourselves |
-| Missing values (`?` in workclass, occupation, native-country) | kept as category `"Missing"` | rows with missing values are mostly `<=50K` (8.4% vs 4.2%): dropping them biases the population |
+| Missing values (`?` in workclass, occupation, native-country) | kept as category `"Missing"` | rows with missing workclass/occupation are 10% >50K vs 25% otherwise: dropping them biases the population (native-country: no difference) |
 | Target `y` | 1 if income `>50K` (24.1% positives) | |
 | Age | `age_bin = age >= 35`; raw `age` dropped | ≈ median (37); most balanced Age×Sex crosstab (min cell ≈5.3k) for step 4; raw age would leak Age and defeat LDP |
 | Sex | `sex_bin = 1` if Male | binary in the data |
@@ -97,7 +102,10 @@ location from +105% (POL) to −29% (NOR), floored by M.
 ## Step 3 choices (fairness) — `src/assets/fairness.py`
 
 Assets: `baseline_fairness` (per-group metrics of the classifier) · `fair_classifier` (ThresholdOptimizer
-fitted on val) → `fairness_comparison` (test: both classifiers, gaps, bootstrap CI). Outputs in `artifacts/fairness/`.
+fitted on val) → `fairness_comparison` (test: both classifiers, gaps, bootstrap CI). Outputs in `artifacts/fairness/`:
+`baseline_by_group` / `comparison_by_group` (.parquet, columns model, grouping, group, age_bin, sex_bin, n, base_rate,
+selection_rate, TPR, FPR, accuracy), `comparison_gaps` (.parquet, model/grouping/metric/value), `fair_thresholds`
+(.parquet + .json), `comparison.json` (performance, gaps, CI), `fair_classifier.joblib`.
 
 | Choice | Value | Why |
 |---|---|---|

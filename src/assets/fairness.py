@@ -7,12 +7,18 @@ Metric: equal opportunity (same TPR in each Age x Sex group).
 Mitigation: post-processing, one threshold per group (fairlearn ThresholdOptimizer),
 learned on the validation set. Everything is measured on the test set.
 
-Files produced in artifacts/fairness/:
-    baseline_by_group.parquet   per-group metrics of the classifier (3 groupings)
+Files produced in artifacts/fairness/ (all readable directly by Streamlit / pandas):
+    baseline_by_group.parquet   per-group metrics of the classifier
     fair_classifier.joblib      the fitted ThresholdOptimizer (wraps the step-1 model)
-    fair_thresholds.json        the learned per-group thresholds, human-readable
+    fair_thresholds.parquet     the learned per-group thresholds (.json copy for reading)
     comparison_by_group.parquet per-group metrics, classifier vs fair classifier
-    comparison.json             overall performance + fairness gaps of both classifiers
+    comparison_gaps.parquet     fairness gaps, one row per (model, grouping, metric)
+    comparison.json             overall performance + gaps + confidence interval
+
+by_group tables: one row per group, columns
+    [model,] grouping ("age" | "sex" | "age_x_sex"), group (readable label),
+    age_bin, sex_bin (0/1, empty when the grouping does not use it),
+    n, base_rate, selection_rate, TPR, FPR, accuracy
 """
 import json
 
@@ -23,7 +29,7 @@ from dagster import MaterializeResult, MetadataValue, asset
 
 from src import config as C
 from src.assets.baseline import MODEL_PATH, baseline_classifier
-from src.assets.data_prep import load_splits
+from src.assets.data_prep import group_label, load_splits
 from src.ml import (
     bootstrap_tpr_gap, fairness_gaps, fit_fair_classifier, group_metrics, predict_fair,
     prediction_metrics, thresholds_table,
@@ -44,8 +50,23 @@ def by_group_table(y, pred, df: pd.DataFrame) -> pd.DataFrame:
         t = group_metrics(y, pred, df[cols]).by_group.reset_index()
         t.insert(0, "grouping", grouping)
         tables.append(t)
-    # age_bin / sex_bin are NaN in the rows of groupings that do not use them.
-    return pd.concat(tables, ignore_index=True)
+    table = pd.concat(tables, ignore_index=True)
+    # age_bin / sex_bin are empty in the rows of groupings that do not use them;
+    # "Int64" (capital I) is pandas' integer type that allows missing values.
+    for col in C.SENSITIVE:
+        table[col] = table[col].astype("Int64")
+    table.insert(1, "group", [group_label(a, s) for a, s in zip(table["age_bin"], table["sex_bin"])])
+    table["n"] = table["n"].astype(int)
+    first = ["grouping", "group", *C.SENSITIVE]
+    return table[first + [c for c in table.columns if c not in first]]
+
+
+def gaps_table(gaps: dict) -> pd.DataFrame:
+    """{grouping: {metric: value}} -> long table (grouping, metric, value), easy to plot."""
+    return pd.DataFrame([
+        {"grouping": g, "metric": metric, "value": value}
+        for g, metrics in gaps.items() for metric, value in metrics.items()
+    ])
 
 
 # --------------------------------------------------------------------------- assessment
@@ -78,15 +99,22 @@ def fair_classifier() -> MaterializeResult:
 
     fair = fit_fair_classifier(model, val[C.FEATURES], val[C.TARGET], val[C.SENSITIVE])
     joblib.dump(fair, FAIR_MODEL_PATH)
-    thresholds = thresholds_table(fair)
-    write_json(thresholds, OUT_DIR / "fair_thresholds.json")
+
+    # fairlearn names the groups "0,1" (age_bin,sex_bin): add the codes and a readable label.
+    thresholds = pd.DataFrame(thresholds_table(fair))
+    codes = thresholds.pop("group").str.split(",", expand=True).astype(int)
+    thresholds.insert(0, "age_bin", codes[0])
+    thresholds.insert(1, "sex_bin", codes[1])
+    thresholds.insert(0, "group", [group_label(a, s) for a, s in zip(codes[0], codes[1])])
+    thresholds.to_parquet(OUT_DIR / "fair_thresholds.parquet", index=False)
+    write_json(thresholds.to_dict(orient="records"), OUT_DIR / "fair_thresholds.json")
 
     # Sanity check on the data the thresholds were fitted on: the gap should be ~0 here.
     pred_val = predict_fair(fair, val[C.FEATURES], val[C.SENSITIVE])
     val_gap = fairness_gaps(val[C.TARGET], pred_val, val[C.SENSITIVE])["TPR_gap"]
     return MaterializeResult(metadata={
         "val_TPR_gap_age_x_sex": val_gap,
-        "thresholds": MetadataValue.md(pd.DataFrame(thresholds).round(3).to_markdown(index=False)),
+        "thresholds": MetadataValue.md(thresholds.round(3).to_markdown(index=False)),
     })
 
 
@@ -101,7 +129,7 @@ def fairness_comparison() -> MaterializeResult:
         "fair_classifier": predict_fair(joblib.load(FAIR_MODEL_PATH), X, s),
     }
 
-    tables, summary = [], {}
+    tables, gap_tables, summary = [], [], {}
     for name, pred in preds.items():
         t = by_group_table(y, pred, test)
         t.insert(0, "model", name)
@@ -120,8 +148,15 @@ def fairness_comparison() -> MaterializeResult:
                  for r in range(20)]
     summary["fair_classifier"]["TPR_gap_age_x_sex_mean_20_seeds"] = float(np.mean(seed_gaps))
 
+    for name, v in summary.items():
+        g = gaps_table(v["gaps"])
+        g.insert(0, "model", name)
+        gap_tables.append(g)
+
     pd.concat(tables, ignore_index=True).to_parquet(
         OUT_DIR / "comparison_by_group.parquet", index=False)
+    pd.concat(gap_tables, ignore_index=True).to_parquet(
+        OUT_DIR / "comparison_gaps.parquet", index=False)
     write_json(summary, OUT_DIR / "comparison.json")
 
     rows = {name: {

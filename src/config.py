@@ -100,6 +100,10 @@ FAIRNESS_OBJECTIVE = "accuracy_score"   # among fair threshold choices, keep the
 # Ways of grouping people when we report fairness metrics.
 FAIRNESS_GROUPINGS = {"age": ["age_bin"], "sex": ["sex_bin"], "age_x_sex": SENSITIVE}
 
+# Human-readable names of the 0/1 codes, used in every saved table (Streamlit, report).
+AGE_LABELS = {0: f"younger (<{AGE_THRESHOLD})", 1: f"older (>={AGE_THRESHOLD})"}
+SEX_LABELS = {0: "women", 1: "men"}
+
 # Groups are small (only 60 young women earn >50K in the test set): we bootstrap the test
 # set to give a 95% confidence interval on the TPR gap instead of a single number.
 N_BOOTSTRAP = 500

@@ -9,6 +9,12 @@ Files produced in data/processed/:
     adult_clean.parquet    cleaned table, Age and Sex binarised, target y
     train/val/test.parquet the three splits
     split_ids.parquet      row_id -> split, reused by the private pipeline (step 4)
+
+Summaries in artifacts/data_prep/ (small tables for Streamlit and the report):
+    missing_values.parquet    column, n_missing, share_missing, positive_rate_missing/_present
+    age_sex_crosstab.parquet  one row per Age x Sex group: group, age_bin, sex_bin, n, share,
+                              positive_rate (the real cross-tab that step 4 tries to estimate)
+    split_summary.parquet     one row per split: rows, positive_rate, age_bin_share, sex_bin_share
 """
 import shutil
 import urllib.request
@@ -21,6 +27,18 @@ from sklearn.model_selection import train_test_split
 from src import config as C
 
 SPLITS = ("train", "val", "test")
+SUMMARY_DIR = C.ARTIFACTS_DIR / "data_prep"
+
+
+def group_label(age_bin=None, sex_bin=None) -> str:
+    """(0, 1) -> "younger (<35) men"; only the attributes that are given are named.
+    Shared by every step so that all saved tables use the same group names."""
+    parts = []
+    if age_bin is not None and not pd.isna(age_bin):
+        parts.append(C.AGE_LABELS[int(age_bin)])
+    if sex_bin is not None and not pd.isna(sex_bin):
+        parts.append(C.SEX_LABELS[int(sex_bin)])
+    return " ".join(parts)
 
 
 def split_path(name: str):
@@ -55,11 +73,22 @@ def raw_adult() -> MaterializeResult:
     df.insert(0, "row_id", range(len(df)))  # stable id = line number in adult.data
     df.to_parquet(C.PROCESSED_DIR / "adult_raw.parquet", index=False)
 
+    # Missing values per column, and the >50K rate with / without the value: this is the
+    # evidence for keeping missing values as a category instead of dropping the rows.
+    rich = df["income"].str.rstrip(".") == ">50K"
+    missing = pd.DataFrame([
+        {"column": col, "n_missing": int(df[col].isna().sum()),
+         "share_missing": float(df[col].isna().mean()),
+         "positive_rate_missing": float(rich[df[col].isna()].mean()),
+         "positive_rate_present": float(rich[df[col].notna()].mean())}
+        for col in C.RAW_COLUMNS if df[col].isna().any()
+    ])
+    SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
+    missing.to_parquet(SUMMARY_DIR / "missing_values.parquet", index=False)
+
     return MaterializeResult(metadata={
         "rows": len(df),
-        "missing_per_column": MetadataValue.json(
-            {k: int(v) for k, v in df.isna().sum().items() if v > 0}
-        ),
+        "missing": MetadataValue.md(missing.round(4).to_markdown(index=False)),
     })
 
 
@@ -92,13 +121,20 @@ def clean_adult() -> MaterializeResult:
     df = df[keep]
     df.to_parquet(C.PROCESSED_DIR / "adult_clean.parquet", index=False)
 
-    crosstab = pd.crosstab(df["age_bin"], df["sex_bin"])
+    # Real Age x Sex cross-tab, in long format (one row per group).
+    crosstab = (df.groupby(C.SENSITIVE)
+                  .agg(n=(C.TARGET, "size"), positive_rate=(C.TARGET, "mean"))
+                  .reset_index())
+    crosstab["share"] = crosstab["n"] / len(df)
+    crosstab.insert(0, "group", [group_label(a, s) for a, s in
+                                 zip(crosstab["age_bin"], crosstab["sex_bin"])])
+    SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
+    crosstab.to_parquet(SUMMARY_DIR / "age_sex_crosstab.parquet", index=False)
+
     return MaterializeResult(metadata={
         "rows": len(df),
         "positive_rate": float(df[C.TARGET].mean()),
-        "age_bin_share": float(df["age_bin"].mean()),
-        "sex_bin_share": float(df["sex_bin"].mean()),
-        "age_x_sex_counts": MetadataValue.md(crosstab.to_markdown()),
+        "age_x_sex": MetadataValue.md(crosstab.round(4).to_markdown(index=False)),
     })
 
 
@@ -133,10 +169,14 @@ def adult_splits() -> MaterializeResult:
     ).sort_values("row_id")
     split_ids.to_parquet(C.PROCESSED_DIR / "split_ids.parquet", index=False)
 
-    summary = pd.DataFrame({
-        n: {"rows": len(p), "positive_rate": round(p[C.TARGET].mean(), 4),
-            "age_bin_share": round(p["age_bin"].mean(), 4),
-            "sex_bin_share": round(p["sex_bin"].mean(), 4)}
+    summary = pd.DataFrame([
+        {"split": n, "rows": len(p), "positive_rate": float(p[C.TARGET].mean()),
+         "age_bin_share": float(p["age_bin"].mean()),   # share of older people
+         "sex_bin_share": float(p["sex_bin"].mean())}   # share of men
         for n, p in parts.items()
-    }).T
-    return MaterializeResult(metadata={"summary": MetadataValue.md(summary.to_markdown())})
+    ])
+    SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
+    summary.to_parquet(SUMMARY_DIR / "split_summary.parquet", index=False)
+    return MaterializeResult(metadata={
+        "summary": MetadataValue.md(summary.round(4).to_markdown(index=False)),
+    })
