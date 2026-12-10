@@ -131,3 +131,9 @@ EPSILONS = [0.1, 0.5, 1.0, math.log(3), 2.0, 5.0]
 PRIVATE_DIR = PROCESSED_DIR / "private"   # one private data set per epsilon
 # The noise is random: the estimation error is averaged over this many independent draws.
 LDP_REPETITIONS = 20
+
+# --------------------------------------------------------------------------- step 6 choices
+# "Wrong but highly confident": probability >= 0.9 for the wrong class.
+CONFIDENCE_THRESHOLD = 0.9
+# Detailed SHAP explanations are computed for one privacy budget: ln 3, the course example.
+XAI_EPSILON = math.log(3)
