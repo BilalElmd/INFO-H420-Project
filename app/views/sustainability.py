@@ -1,4 +1,6 @@
-"""Steps 1 & 2: test performance of the classifier, then its Software Carbon Intensity.
+"""Step 2: Software Carbon Intensity (SCI) of the step-1 classifier.
+
+Same layout as the Privacy page: KPI row, then how SCI is measured (method), then results.
 
 SCI = ((E · I) + M) / R. The simulator recomputes it live with the same formula as the
 pipeline (data_loader.training_sci): E and the run duration are the measured values,
@@ -9,6 +11,7 @@ import streamlit as st
 
 import data_loader as D
 import styles as S
+from src import config as C
 
 COUNTRIES = {"BEL": "Belgium", "FRA": "France", "NOR": "Norway", "DEU": "Germany", "POL": "Poland"}
 ALL_NAMES = COUNTRIES | {"SWE": "Sweden", "NLD": "Netherlands", "IRL": "Ireland", "ESP": "Spain"}
@@ -19,27 +22,46 @@ def _g(x: float) -> str:
     return f"{x:.4f}" if x >= 0.001 else f"{x:.2e}"
 
 
-def _kpis(base: dict, sci: dict | None, carbon: dict | None) -> None:
+def _kpis(sci: dict, carbon: dict | None) -> None:
+    tr, inf = sci["training"], sci["inference"]
     cards = [
-        S.kpi_card("Test accuracy", f"{base['accuracy']:.3f}", "",
-                   desc=f"Majority class: {base['majority_class_accuracy']:.3f}"),
-        S.kpi_card("F1 · >50K", f"{base['f1']:.3f}", "",
-                   desc=f"ROC AUC {base['roc_auc']:.3f}"),
+        S.kpi_card("Training SCI", f"{tr['sci_g']:.3f}", "gCO₂e / run", desc="Provider side: one full training"),
+        S.kpi_card("Inference SCI", _g(inf["sci_g"]), "gCO₂e", desc=f"Consumer side: per {S.num(C.INFERENCE_UNIT)} predictions"),
+        S.kpi_card("Embodied share", S.pct(tr["embodied_g"] / tr["sci_g"], 0), "of training SCI",
+                   desc="Manufacturing the laptop, not electricity"),
     ]
-    if sci and carbon:
-        tr, ts = sci["training"], carbon["time_shift"]
-        cards += [
-            S.kpi_card("Training SCI", f"{tr['sci_g']:.3f}", "gCO₂e / run",
-                       desc=f"{S.pct(tr['embodied_g'] / tr['sci_g'], 0)} embodied"),
-            S.kpi_card("Carbon-aware shift",
-                       f'<span style="color:{S.GOOD}">{-ts["reduction_pct"]:.1f}</span>', "% SCI",
-                       desc=f"Avg. wait {ts['mean_wait_hours']:.1f} h within a {ts['window_hours']} h window"),
-        ]
+    if carbon:
+        ts = carbon["time_shift"]
+        cards.append(S.kpi_card("Carbon-aware shift",
+                                f'<span style="color:{S.GOOD}">{-ts["reduction_pct"]:.1f}</span>', "% SCI",
+                                desc=f"Avg. wait {ts['mean_wait_hours']:.1f} h within a {ts['window_hours']} h window"))
     S.card_grid(cards)
 
 
+def _method(sci: dict, energy: dict) -> None:
+    S.section("1 · How SCI is measured", "SCI = ((E · I) + M) / R, Green Software Foundation (ISO/IEC 21031).")
+    a, tr = sci["assumptions"], energy["training"]
+    # Pre-formatted here: Python < 3.12 forbids reusing the outer quote type inside an f-string.
+    duration = S.mono(f"{tr['duration_s_per_loop']:.1f} s")
+    intensity = S.mono(f"{a['I_g_per_kwh']:.1f}")
+    embodied = S.mono(f"{a['embodied_kg']} kg")
+    S.method([
+        ("E · energy", f"codecarbon (offline, machine mode, 1 s sampling) around {S.mono(tr['loops'])} repeated "
+                       f"runs, divided by {tr['loops']}: one run lasts {duration}, "
+                       "too short to sample alone."),
+        ("I · grid intensity", f"{intensity} gCO₂e/kWh, Belgian yearly average "
+                               "(location-based, offsets excluded)."),
+        ("M · embodied", f"Laptop footprint {embodied} (assumption), "
+                         f"{S.mono(a['lifetime_years'])}-year lifetime, charged per second of use."),
+        ("R · functional unit", f"Training: one full run, grid search included (provider). Inference: "
+                                f"{S.mono(S.num(C.INFERENCE_UNIT))} predictions (consumer)."),
+        ("Shifting", f"Time: start at the cleanest hour of the next {C.SHIFT_WINDOW_HOURS} h (2025 Belgian "
+                     "hourly data, perfect forecast). Place: same E and M, another country's I."),
+    ])
+
+
 def _decomposition(sci: dict) -> None:
-    S.section("SCI breakdown", "Share of electricity (E·I) vs manufacturing (M); absolute score on the right.")
+    S.section("2 · SCI breakdown", "Share of electricity (E·I) vs manufacturing (M); absolute score on the right.")
     rows = [("Training · provider", sci["training"], "per run"),
             ("Inference · consumer", sci["inference"], "per 1,000 predictions")]
     labels = [r[0] for r in rows]
@@ -72,7 +94,7 @@ def _decomposition(sci: dict) -> None:
 
 
 def _simulator(sci: dict, energy: dict) -> None:
-    S.section("Carbon-aware simulator", "Measured E and duration; only grid intensity I and laptop lifetime change.")
+    S.section("3 · Carbon-aware simulator", "Measured E and duration; only grid intensity I and laptop lifetime change.")
     tr = energy["training"]
     a = sci["assumptions"]
     loc = D.locations().set_index("country")
@@ -147,44 +169,54 @@ def _simulator(sci: dict, energy: dict) -> None:
     S.show_fig(fig, "sim_countries")
 
 
-def _details(base: dict, sci: dict | None, energy: dict | None) -> None:
-    S.section("Details")
-    cm = base["confusion_matrix"]
+def _details(sci: dict, energy: dict) -> None:
+    S.section("4 · Measurement details")
+    tr, inf, a = energy["training"], energy["inference"], sci["assumptions"]
+    per_1k = inf["energy_kwh_per_loop"] / (inf["predictions_per_loop"] / 1000) * 1e6
     rows = [
-        ["Balanced accuracy", f"{base['balanced_accuracy']:.3f}", "mean recall over both classes"],
-        ["Precision", f"{base['precision']:.3f}", f"{S.num(cm['fp'])} false positives"],
-        ["Recall", f"{base['recall']:.3f}", f"{S.num(cm['fn'])} high incomes missed"],
-        ["Test set", S.num(base["n"]), "people, threshold 0.5"],
+        ["Energy / training run", f"{tr['energy_kwh_per_loop'] * 1000:.3f} Wh",
+         f"{tr['duration_s_per_loop']:.1f} s, mean of {tr['loops']} runs"],
+        ["Energy / 1,000 predictions", f"{per_1k:.1f} mWh", f"{S.num(inf['predictions_per_loop'])} per pass"],
+        ["Grid intensity I", f"{a['I_g_per_kwh']:.1f} g/kWh", f"{a['country']}, yearly average"],
+        ["Embodied TE", f"{a['embodied_kg']} kgCO₂e", f"{a['lifetime_years']}-year lifetime"],
+        ["Training SCI", f"{sci['training']['sci_g']:.4f} g", f"E·I {_g(sci['training']['operational_g'])} + "
+                                                             f"M {_g(sci['training']['embodied_g'])}"],
+        ["Inference SCI", f"{_g(sci['inference']['sci_g'])} g", f"per {S.num(C.INFERENCE_UNIT)} predictions"],
     ]
-    if sci and energy:
-        tr, inf, a = energy["training"], energy["inference"], sci["assumptions"]
-        per_1k = inf["energy_kwh_per_loop"] / (inf["predictions_per_loop"] / 1000) * 1e6
-        rows += [
-            ["Energy / training run", f"{tr['energy_kwh_per_loop'] * 1000:.3f} Wh",
-             f"{tr['duration_s_per_loop']:.1f} s, mean of {tr['loops']} runs"],
-            ["Energy / 1,000 predictions", f"{per_1k:.1f} mWh", f"{S.num(inf['predictions_per_loop'])} per pass"],
-            ["Grid intensity I", f"{a['I_g_per_kwh']:.1f} g/kWh", f"{a['country']}, yearly average"],
-            ["Embodied TE", f"{a['embodied_kg']} kgCO₂e", f"{a['lifetime_years']}-year lifetime"],
-        ]
-    S.table([("Metric", False), ("Value", True), ("Note", False)], rows)
+    S.table([("Quantity", False), ("Value", True), ("Note", False)], rows)
+
+
+def _takeaways(sci: dict, energy: dict, carbon: dict | None) -> None:
+    tr, a = energy["training"], sci["assumptions"]
+    ref = sci["training"]["sci_g"]
+    loc = D.locations()
+    change = {c: 100 * (D.training_sci(tr["energy_kwh_per_loop"], tr["duration_s_per_loop"], i, a["lifetime_years"],
+                                       a["embodied_kg"], a["resource_share"])["sci_g"] / ref - 1)
+              for c, i in zip(loc["country"], loc["intensity"])}
+    worst, best = max(change, key=change.get), min(change, key=change.get)
+    items = [(S.WARN, f"{S.pct(sci['training']['embodied_g'] / ref, 0)} of the training footprint is the laptop "
+                      "itself: on a clean grid, using the hardware longer matters more than when you run.")]
+    if carbon:
+        items.append((S.GOOD, f"Waiting for the cleanest hour cuts SCI by {carbon['time_shift']['reduction_pct']:.1f}% "
+                              f"at the cost of a {carbon['time_shift']['mean_wait_hours']:.1f} h average delay."))
+    items.append((S.BAD, f"Location matters more: from {change[worst]:+.0f}% ({ALL_NAMES.get(worst, worst)}) to "
+                         f"{change[best]:+.0f}% ({ALL_NAMES.get(best, best)}), never below the embodied floor."))
+    S.takeaways(items)
 
 
 def render(ctx: dict) -> None:
-    S.header("Steps 1 & 2", "Performance & Green AI", "SCI = ((E · I) + M) / R, measured with codecarbon.")
-    base = D.baseline_metrics()
-    if not base:
-        S.html(S.empty_state("No test metrics yet", "Step 1 has not been materialised.",
-                             "dagster asset materialize -m src.definitions --select baseline_test_metrics"))
-        return
+    S.header("Step 2", "Sustainability", "Carbon footprint of training and using the step-1 classifier.")
     sci, energy = D.sci(), D.energy()
-    has_carbon = sci and energy and D.locations() is not None and D.time_profile() is not None
-    _kpis(base, sci, D.carbon_aware())
-    if has_carbon:
-        _decomposition(sci)
-        _simulator(sci, energy)
-    else:
+    if not (sci and energy and D.locations() is not None and D.time_profile() is not None):
         S.html(S.empty_state(
             "No carbon measurements yet", "Step 2 assets have not been materialised.",
             "dagster asset materialize -m src.definitions --select sci_energy,sci_scores,"
             "grid_intensity_hourly,carbon_aware_simulation"))
-    _details(base, sci, energy)
+        return
+    carbon = D.carbon_aware()
+    _kpis(sci, carbon)
+    _method(sci, energy)
+    _decomposition(sci)
+    _simulator(sci, energy)
+    _details(sci, energy)
+    _takeaways(sci, energy, carbon)

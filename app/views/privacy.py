@@ -26,8 +26,12 @@ from src import config as C
 AGE = {0: f"<{C.AGE_THRESHOLD}", 1: f"≥{C.AGE_THRESHOLD}"}
 SEX = {0: "Female", 1: "Male"}
 METRICS = {"accuracy": "Accuracy", "f1": "F1", "roc_auc": "ROC AUC", "balanced_accuracy": "Balanced acc."}
-# Same colour = same series in every chart of the page.
-SERIES = {"true": ("True", S.BASELINE), "noisy": ("Noisy (raw count)", S.WARN), "estimated": ("Estimated", S.GOOD)}
+
+
+def _series() -> dict:
+    """Same colour = same series in every chart of the page. A function, not a constant:
+    the colours depend on the theme picked for this run."""
+    return {"true": ("True", S.BASELINE), "noisy": ("Noisy (raw count)", S.WARN), "estimated": ("Estimated", S.GOOD)}
 
 
 def _p(eps: float) -> float:
@@ -106,7 +110,7 @@ def _crosstab(eps: float) -> None:
                    'meaningless (counts can even be negative): too much noise to recover anything.</p>')
     with right:
         fig = go.Figure()
-        for col, (name, color) in SERIES.items():
+        for col, (name, color) in _series().items():
             fig.add_trace(go.Bar(
                 x=cells, y=sel[col], name=name, marker_color=color,
                 hovertemplate=f"{name}<br>%{{x}}<br>%{{y:,.0f}} people<extra></extra>"))

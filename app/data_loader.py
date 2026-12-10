@@ -37,9 +37,9 @@ STEPS = [
     (2, "Sustainability", A / "sustainability" / "sci.json"),
     (3, "Fairness", A / "fairness" / "comparison.json"),
     (4, "Privacy", A / "privacy" / "private_classifier_metrics.csv"),
-    (5, "Privacy + fairness", A / "privacy_fairness"),
+    (5, "Privacy and Fairness", A / "privacy_fairness"),
     (6, "Explainability", A / "explainability"),
-    (7, "XAI + LLM", A / "llm"),
+    (7, "Explainability and LLMs", A / "llm"),
 ]
 
 
@@ -57,6 +57,19 @@ def step_status() -> list[dict]:
 @st.cache_data(show_spinner=False)
 def baseline_metrics() -> dict | None:
     return _json(A / "baseline" / "test_metrics.json")
+
+
+@st.cache_data(show_spinner=False)
+def model_selection() -> pd.DataFrame | None:
+    """Grid search of step 1: one row per (learning_rate, max_leaf_nodes) with val ROC AUC / accuracy."""
+    path = A / "baseline" / "model_selection.json"
+    return pd.DataFrame(_json(path)) if path.exists() else None
+
+
+@st.cache_data(show_spinner=False)
+def missing_values() -> pd.DataFrame | None:
+    """Columns with '?' values and the >50K rate with / without them (step 1 choice)."""
+    return _parquet(A / "data_prep" / "missing_values.parquet")
 
 
 @st.cache_data(show_spinner=False)

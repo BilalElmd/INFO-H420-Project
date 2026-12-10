@@ -3,15 +3,16 @@
 Run from the repo root:   streamlit run app/streamlit_app.py
 
 Layout:
-    styles.py        design tokens, CSS, Plotly theme, HTML components
+    styles.py        design tokens (dark + light theme), CSS, Plotly theme, HTML components
     data_loader.py   cached readers of artifacts/ (+ the SCI formula for the simulator)
     views/*.py       one module per page, each with render(ctx)
 
-Navigation: st.navigation registers the pages but is hidden (position="hidden"), and the
-sidebar draws its own st.page_link list, so the brand sits above the links. The sidebar only
-holds navigation and the dataset / pipeline expanders: the privacy budget ε is chosen inside
-the Privacy page. `ctx` still passes a fixed ε (ln 3, the course example) and the private
-test set to the Overview summary cards.
+Navigation: one page per project step (1 to 7), in the order of the brief. st.navigation
+registers the pages but is hidden (position="hidden"), and the sidebar draws its own
+st.page_link list, so the brand sits above the links and the theme switch below them.
+
+Theme: kept in st.session_state["theme"]. Every run calls S.use_theme() before anything is
+drawn, so CSS, Plotly figures and inline colours all read the same tokens.
 """
 import streamlit as st
 
@@ -20,35 +21,41 @@ st.set_page_config(page_title="Responsible AI audit · Adult", page_icon="◆", 
 
 import data_loader as D  # noqa: E402  (set_page_config must run first)
 import styles as S  # noqa: E402
-from views import fairness, lab, overview, privacy, sustainability  # noqa: E402
+from views import classification, fairness, privacy, sustainability, todo  # noqa: E402
 
 # Filled by sidebar() before the selected page runs; each page function reads it.
 CTX: dict = {}
 
 
-def _page(view, title: str, slug: str, default: bool = False) -> st.Page:
+def _page(render, title: str, slug: str, default: bool = False) -> st.Page:
     # A named inner function (not a lambda): st.Page needs a callable, and url_path gives
     # each page its own URL (/privacy, /fairness, ...).
     def run() -> None:
-        view.render(CTX)
+        render(CTX)
     run.__name__ = f"page_{slug}"
     return st.Page(run, title=title, url_path=slug, default=default)
 
 
 PAGES = [
-    _page(overview, "Overview", "overview", default=True),
-    _page(sustainability, "Performance & Green AI", "performance"),
-    _page(fairness, "Fairness", "fairness"),
-    _page(privacy, "Privacy", "privacy"),
-    _page(lab, "Audit & XAI", "lab"),
+    _page(classification.render, "1. Classification", "classification", default=True),
+    _page(sustainability.render, "2. Sustainability", "sustainability"),
+    _page(fairness.render, "3. Fairness", "fairness"),
+    _page(privacy.render, "4. Privacy", "privacy"),
+    _page(todo.render_step5, "5. Privacy and Fairness", "privacy-fairness"),
+    _page(todo.render_step6, "6. Explainability", "explainability"),
+    _page(todo.render_step7, "7. Explainability and LLMs", "explainability-llm"),
 ]
+
+
+def _toggle_theme() -> None:
+    # on_click callback: runs before the rerun, so the new theme applies to the whole next run.
+    st.session_state["theme"] = "light" if st.session_state["theme"] == "dark" else "dark"
 
 
 def sidebar() -> dict:
     with st.sidebar:
         S.html('<p class="ra-overline">INFO-H420</p>'
-               '<p style="color:var(--text);font-weight:600;font-size:1.05rem;margin:0 0 1rem 0;">'
-               'Responsible AI audit</p>')
+               '<p class="ra-brand">Responsible AI audit</p>')
         for page in PAGES:
             st.page_link(page)
 
@@ -62,23 +69,20 @@ def sidebar() -> dict:
             with st.expander("Adult dataset (UCI)"):
                 S.html("".join(f'<div class="ra-side-row"><span>{k}</span><span>{v}</span></div>'
                                for k, v in rows))
-
-        status = D.step_status()
-        done = sum(s["done"] for s in status)
-        with st.expander(f"Pipeline · {done}/{len(status)} steps"):
-            S.html("".join(
-                f'<div class="ra-side-row"><span>{s["step"]} · {s["name"]}</span>'
-                f'<span style="color:{S.GOOD if s["done"] else S.MUTED}">{"done" if s["done"] else "pending"}</span></div>'
-                for s in status))
         if D.baseline_metrics() is None:
             S.html('<p class="ra-stat-note">Run the Dagster pipeline to produce the artifacts.</p>')
-    # Fixed values for the Overview cards (the Privacy page has its own ε selector).
-    grid = D.epsilons()
-    eps = min(grid, key=lambda e: abs(e - 1.1))   # ln 3, the course's example budget
-    return {"eps": eps, "test_data": "private"}
+
+        light = st.session_state["theme"] == "light"
+        st.button("Dark theme" if light else "Light theme", key="theme_switch", width="stretch",
+                  icon=":material/dark_mode:" if light else ":material/light_mode:",
+                  on_click=_toggle_theme)
+    return {}
 
 
+st.session_state.setdefault("theme", "dark")
+S.use_theme(st.session_state["theme"])
 S.inject_css()
 nav = st.navigation(PAGES, position="hidden")
+S.mark_current_page("" if nav is PAGES[0] else nav.url_path)
 CTX.update(sidebar())
 nav.run()
