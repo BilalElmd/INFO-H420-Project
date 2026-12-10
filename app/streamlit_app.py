@@ -21,7 +21,7 @@ st.set_page_config(page_title="Responsible AI audit · Adult", page_icon="◆", 
 
 import data_loader as D  # noqa: E402  (set_page_config must run first)
 import styles as S  # noqa: E402
-from views import classification, fairness, privacy, sustainability, todo  # noqa: E402
+from views import classification, fairness, privacy, privacy_fairness, sustainability, todo  # noqa: E402
 
 # Filled by sidebar() before the selected page runs; each page function reads it.
 CTX: dict = {}
@@ -41,7 +41,7 @@ PAGES = [
     _page(sustainability.render, "2. Sustainability", "sustainability"),
     _page(fairness.render, "3. Fairness", "fairness"),
     _page(privacy.render, "4. Privacy", "privacy"),
-    _page(todo.render_step5, "5. Privacy and Fairness", "privacy-fairness"),
+    _page(privacy_fairness.render, "5. Privacy and Fairness", "privacy-fairness"),
     _page(todo.render_step6, "6. Explainability", "explainability"),
     _page(todo.render_step7, "7. Explainability and LLMs", "explainability-llm"),
 ]

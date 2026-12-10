@@ -237,3 +237,22 @@ def crosstab_error_row(eps: float) -> pd.Series | None:
         return None
     rows = err[np.isclose(err["epsilon"], eps)]
     return rows.iloc[0] if len(rows) else None
+
+
+# --------------------------------------------------------------------------- step 5
+@st.cache_data(show_spinner=False)
+def pf_summary() -> pd.DataFrame | None:
+    """One row per (model, epsilon): accuracy, F1, TPR gaps (real and declared groups)."""
+    return _csv(A / "privacy_fairness" / "audit_summary.csv")
+
+
+@st.cache_data(show_spinner=False)
+def pf_by_group() -> pd.DataFrame | None:
+    """Per real group metrics, same format as the step-3 table plus an epsilon column."""
+    return _parquet(A / "privacy_fairness" / "comparison_by_group.parquet")
+
+
+@st.cache_data(show_spinner=False)
+def pf_thresholds() -> pd.DataFrame | None:
+    """Thresholds of the private+fair classifiers, learned on the declared groups."""
+    return _csv(A / "privacy_fairness" / "private_fair_thresholds.csv")

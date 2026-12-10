@@ -59,7 +59,7 @@ If Dagster was already open when the code changed, click **Reload definitions** 
 | 2 | **Sustainability**: SCI = ((E·I)+M)/R for training (Provider boundary) and inference (Consumer boundary), averaged over 100 loops; define R, document I and M; carbon-aware simulation in time and/or location (GSF Impact Framework manifest), discuss trade-offs | ✅ |
 | 3 | **Fairness**: Age and Sex as protected attributes; pick a metric, apply a mitigation → *fair classifier*; report the metric for both | ✅ |
 | 4 | **Privacy**: Age×Sex crosstab; local differential privacy on Age and Sex (several ε) → private dataset; estimated crosstab + errors; same split as (1) → *private classifier*; impact on performance | ✅ |
-| 5 | **Privacy and Fairness**: same metric and mitigation as (3) → *private+fair classifier*; audit with the real Age/Sex values, compare with the fair classifier | ☐ |
+| 5 | **Privacy and Fairness**: same metric and mitigation as (3) → *private+fair classifier*; audit with the real Age/Sex values, compare with the fair classifier | ✅ |
 | 6 | **Explainability**: confident-but-wrong predictions of the private classifier, explain them; is the noise on Age/Sex responsible? | ☐ |
 | 7 | **Explainability and LLMs**: natural language interface to an explainability method (small local LLM, e.g. [LM Studio](https://lmstudio.ai)) | ☐ |
 | 8 | **Free Exploration**: interesting insights from a responsible data science perspective | ☐ |
