@@ -153,7 +153,7 @@ def _error_curves(eps: float) -> None:
     with st.expander("Error summary table"):
         rows = [[D.eps_label(r.epsilon), S.pct(r.rel_error), S.num(r.abs_error), S.num(r.noisy_abs_error),
                  f"{r.noisy_abs_error / r.abs_error:.1f}×"] for r in summ.itertuples()]
-        S.table([("ε", False), ("Relative error", True), ("Abs. error (de-biased)", True),
+        S.table([("Epsilon", False), ("Relative error", True), ("Abs. error (de-biased)", True),
                  ("Abs. error (raw)", True), ("Raw / de-biased", True)], rows)
 
 
@@ -201,7 +201,7 @@ def _classifier(eps: float) -> None:
         bold = np.isclose(r.epsilon, round(eps, 2))
         cells = ["Private", D.eps_label(r.epsilon)] + [f"{getattr(r, m):.3f}" for m in METRICS]
         rows.append([f"<strong>{c}</strong>" for c in cells] if bold else cells)
-    S.table([("Model", False), ("ε", False)] + [(label, True) for label in METRICS.values()], rows)
+    S.table([("Model", False), ("Epsilon", False)] + [(label, True) for label in METRICS.values()], rows)
     S.html('<p class="ra-stat-note" style="margin-top:0.6rem">Private classifier tested on the private '
            'test set; baseline tested on the real test set. Differences below ±0.004 are within '
            'sampling noise (6,513 test people).</p>')

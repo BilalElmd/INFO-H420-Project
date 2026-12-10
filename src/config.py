@@ -137,3 +137,26 @@ LDP_REPETITIONS = 20
 CONFIDENCE_THRESHOLD = 0.9
 # Detailed SHAP explanations are computed for one privacy budget: ln 3, the course example.
 XAI_EPSILON = math.log(3)
+
+# --------------------------------------------------------------------------- step 7 choices
+# Natural-language interface to the SHAP explanations of step 6 (private classifier, eps = ln 3).
+# Principle: Python computes every fact (prediction, top features, direction, strength); the
+# LLM only turns these facts into plain sentences. A small model invents numbers easily, so it
+# never sees raw SHAP values to interpret, and its text is checked against the facts afterwards.
+#
+# Local LLM through Ollama's OpenAI-compatible API: personal data (age, sex, origin, income)
+# never leaves the machine, consistent with the privacy chapters. llama3.2 = 3B parameters,
+# ~2 GB, runs on a laptop CPU (~6 tokens/s on our i3, ~30 s per explanation).
+LLM_BASE_URL = "http://localhost:11434/v1"   # LM Studio would be http://localhost:1234/v1
+LLM_MODEL = "llama3.2"
+LLM_TEMPERATURE = 0.0     # always the most likely word: same facts -> (almost) same text
+LLM_MAX_TOKENS = 250      # a short paragraph; also caps the time per explanation
+
+# How many features the explanation talks about: the 5 largest |SHAP|. 13 would drown the
+# reader; the top 5 carry most of the prediction for most people.
+LLM_TOP_FEATURES = 5
+
+# SHAP values are in log-odds, meaningless to a non-expert. Python turns |SHAP| into a word.
+# +1 log-odds multiplies the odds of >50K by e ~ 2.7 ("strong"); 0.4 by ~1.5 ("moderate").
+SHAP_STRONG = 1.0
+SHAP_MODERATE = 0.4

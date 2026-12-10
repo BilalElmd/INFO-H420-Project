@@ -216,6 +216,15 @@ a:focus-visible, button:focus-visible, [role="radio"]:focus-visible {{
   color: var(--muted); font-size: 0.86rem; line-height: 1.6; max-width: 80ch; margin: 0.75rem 0; }}
 .ra-note strong {{ color: var(--text); font-weight: 600; }}
 
+/* step 7: a generated explanation, and the result of its checks as small chips */
+.ra-explain {{ background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 1rem 1.2rem; color: var(--text); font-size: 0.95rem; line-height: 1.7; margin: 0.4rem 0; }}
+.ra-explain .ra-overline {{ margin-bottom: 0.4rem; }}
+.ra-chip {{ display: inline-block; padding: 0.05rem 0.6rem; border-radius: 999px; font-size: 0.75rem;
+  margin: 0.55rem 0.35rem 0 0; border: 1px solid currentColor; }}
+.ra-facts {{ font-family: {FONT_MONO}; font-size: 0.78rem; line-height: 1.6; white-space: pre-wrap;
+  color: var(--muted); margin: 0; }}
+
 .ra-table {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; }}
 .ra-table th {{ color: var(--muted); font-weight: 500; font-size: 0.74rem; letter-spacing: 0.04em;
   text-transform: uppercase; text-align: start; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border); }}

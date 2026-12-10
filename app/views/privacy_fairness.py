@@ -199,7 +199,7 @@ def _table(summary, eps: float) -> None:
                  f"{r.TPR_gap_age:.3f}", f"{r.TPR_gap_sex:.3f}", f"{r.accuracy:.3f}"]
         bold = not np.isnan(r.epsilon) and np.isclose(r.epsilon, round(eps, 2))
         rows.append([f"<strong>{c}</strong>" for c in cells] if bold else cells)
-    S.table([("Model", False), ("ε", False), ("TPR gap age × sex", True), ("Declared groups", True),
+    S.table([("Model", False), ("Epsilon", False), ("TPR gap age × sex", True), ("Declared groups", True),
              ("TPR gap age", True), ("TPR gap sex", True), ("Accuracy", True)], rows)
     S.html('<p class="ra-stat-note" style="margin-top:0.6rem">Groups are small (60 young women earn >50K in '
            'the test set): differences of about 0.05 are within noise. Read the trends.</p>')

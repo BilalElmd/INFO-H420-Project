@@ -16,7 +16,9 @@ The project counts for 30% of the final grade (6/20).
 
 - **Python 3.11+**
 - **Node.js 18+** (for the Green Software Foundation's Impact Framework, step 2)
-- Optional, step 7: a local LLM server, [LM Studio](https://lmstudio.ai) or Ollama
+- **[Ollama](https://ollama.com/download)** with the **`llama3.2`** model (step 7, local LLM, ~2 GB on disk,
+  runs on CPU, no GPU needed). **We assume it is installed and running**: the step 7 page of the
+  Streamlit app writes its explanations live with it. The Dagster pipeline itself does not need it.
 
 ## Setup (once)
 
@@ -28,6 +30,32 @@ python -m venv .venv
 pip install -e .
 npm install
 ```
+
+### Local LLM for step 7 (Ollama)
+
+1. Install Ollama from https://ollama.com/download (Windows installer). It starts a background server
+   on `http://localhost:11434` and stays in the system tray.
+2. Download the model (once, ~2 GB):
+   ```powershell
+   ollama pull llama3.2
+   ```
+3. Check that the server answers and that the model is listed:
+   ```powershell
+   ollama list
+   ```
+   ```powershell
+   curl.exe http://localhost:11434/v1/models
+   ```
+   If nothing answers, start the server by hand with `ollama serve` (or open the Ollama app).
+
+Why this setup: the explanations contain personal data (age, sex, origin, income), so the LLM runs
+locally and nothing leaves the machine. Python talks to Ollama through its OpenAI-compatible API with
+the `openai` package (already in `pyproject.toml`), so no API key is needed.
+
+The address and the model name are in `src/config.py` (`LLM_BASE_URL`, `LLM_MODEL`). To use another
+model, pull it (e.g. `ollama pull qwen2.5:3b`) and change `LLM_MODEL`. To use
+[LM Studio](https://lmstudio.ai) instead, load a model there, start its local server and set
+`LLM_BASE_URL = "http://localhost:1234/v1"` and `LLM_MODEL` to the model name shown by LM Studio.
 
 ## How to run
 
@@ -43,10 +71,13 @@ npm install
    Outputs are written to `data/processed/` and `artifacts/`.
    The full run takes about an hour, mostly `sci_energy` (step 2 energy measurement, ~45 min).
    It only needs to run once: the other assets reuse its saved result.
+   Step 7 only adds `shap_test` (SHAP of every test person, ~10 s); the texts are not pre-generated.
 3. Run the Streamlit app (it only reads `artifacts/`, it never retrains):
    ```powershell
    streamlit run app/streamlit_app.py
    ```
+   The step 7 page needs **Ollama running with `llama3.2`**: when you pick a person, the explanation is
+   written live (~30 s on a laptop CPU, then kept in memory, so picking the same person again is instant).
 
 If Dagster was already open when the code changed, click **Reload definitions** in its UI.
 
@@ -61,11 +92,11 @@ If Dagster was already open when the code changed, click **Reload definitions** 
 | 4 | **Privacy**: Age×Sex crosstab; local differential privacy on Age and Sex (several ε) → private dataset; estimated crosstab + errors; same split as (1) → *private classifier*; impact on performance | ✅ |
 | 5 | **Privacy and Fairness**: same metric and mitigation as (3) → *private+fair classifier*; audit with the real Age/Sex values, compare with the fair classifier | ✅ |
 | 6 | **Explainability**: confident-but-wrong predictions of the private classifier, explain them; is the noise on Age/Sex responsible? | ✅ |
-| 7 | **Explainability and LLMs**: natural language interface to an explainability method (small local LLM, e.g. [LM Studio](https://lmstudio.ai)) | ☐ |
+| 7 | **Explainability and LLMs**: natural language interface to an explainability method (SHAP, rewritten by `llama3.2` running locally in Ollama, every text checked for faithfulness) | ✅ |
 | 8 | **Free Exploration**: interesting insights from a responsible data science perspective | ☐ |
 | — | **Report**: short, with justification of choices and assumptions | ☐ |
 
-## Main choices (all in `src/config.py`, reused in sections 3 to 6)
+## Main choices (all in `src/config.py`, reused in sections 3 to 7)
 
 - Age binarization threshold: `age >= 35` → 1 (close to the median of 37; most balanced Age×Sex groups)
 - Sex encoding: `Male` → 1, `Female` → 0
@@ -74,6 +105,9 @@ If Dagster was already open when the code changed, click **Reload definitions** 
 - Sustainability: E measured with codecarbon, SCI scenarios computed with the GSF Impact Framework
 - Fairness metric and mitigation method: equal opportunity (TPR gap), fairlearn `ThresholdOptimizer`
 - LDP mechanism and ε values: randomized response on Age and Sex, ε ∈ {0.1, 0.5, 1, ln 3, 2, 5}
+- Explainability: SHAP (TreeExplainer) on the private classifier at ε = ln 3; confident-but-wrong = probability ≥ 0.9 for the wrong class
+- Explainability + LLM: Python turns the 5 largest SHAP contributions into facts in words, `llama3.2` (Ollama, temperature 0)
+  only rephrases them, and a rule-based checker flags misread probabilities, invented factors/numbers and wrong directions
 
 ## Conventions
 

@@ -56,8 +56,12 @@ src/
                          + artifacts/data_prep/: missing_values, age_sex_crosstab, split_summary (.parquet)
   assets/baseline.py     baseline_classifier -> baseline_test_metrics            (step 1; step 2 later)
   assets/sustainability.py sci_energy -> sci_scores -> carbon_aware_simulation; if_manifest -> if_sci (step 2)
-  assets/fairness.py     baseline_fairness, fair_classifier -> fairness_comparison (step 3)      assets/privacy.py   steps 4, 5 (todo)
-  assets/explainability.py step 6 (todo)    app/streamlit_app.py step 7 (todo)
+  assets/fairness.py     baseline_fairness, fair_classifier -> fairness_comparison (step 3)
+  assets/privacy.py, assets/privacy_fairness.py   steps 4, 5
+  assets/explainability.py confident_wrong -> shap_explanations, noise_counterfactual (step 6)
+  llm.py                 step 7 text functions (facts, prompt, ask_llm, template, checks), no Dagster
+  assets/llm.py          shap_test (step 7; the texts are generated live by the Streamlit page)
+app/streamlit_app.py     one page per step (views/*.py), reads artifacts only
 notebooks/               01_free_exploration (step 8), 02_report_figures
 data/raw/                adult.zip / adult.data       data/processed/   parquet tables + split_ids
 artifacts/<step>/        models (.joblib), metrics (.json), tables (.parquet), SHAP values
@@ -129,7 +133,23 @@ Fair classifier acc 0.868, balanced acc 0.770, recall 0.669→0.581; TPR gap age
 small-group noise. Parity is reached partly by *levelling down*: older men TPR 0.725→0.561 (threshold ≈0.65).
 Alternative `objective="balanced_accuracy_score"` (not used): TPR gap 0.093, all TPR ≥0.81, but acc 0.834 and FPR gap 0.22.
 
+## Step 7 choices (explainability + LLM) — `src/llm.py`, `src/assets/llm.py`
+
+Asset: `shap_test` (SHAP of the private classifier ε = ln 3 for all 6,513 test people, `artifacts/llm/shap_test.parquet`).
+No pre-generated texts: we assume the user runs Ollama with `llama3.2`; `app/views/llm.py` generates the text live
+when a person is picked (`st.cache_data` per prompt) and runs `check_faithfulness` on it.
+Rule from the user: no asset may take more than 10 minutes (exception: `sci_energy`, step 2).
+
+| Choice | Value | Why |
+|---|---|---|
+| XAI method | SHAP local (step 6), top `C.LLM_TOP_FEATURES`=5 features | already validated in step 6, additive, one contribution per feature |
+| LLM | Ollama `llama3.2` (3B) via `openai` client, temperature 0, seed 42, max 250 tokens | local: personal data never leaves the machine; small enough for a laptop CPU |
+| Division of labour | Python writes the facts (value in words, direction, strength: \|SHAP\| ≥1 strong, ≥0.4 moderate); LLM only rephrases | without facts llama3.2 invented causes/stereotypes and wrong directions |
+| Both probabilities in the facts | P(>50K) and P(≤50K) | with P(>50K) only, the LLM wrote "≤50K with probability 1.8%" |
+| Reference | fixed template from the same facts | always faithful; the LLM must be more readable without losing faithfulness |
+| Checks (word rules, `check_faithfulness`) | probability misread, invented numbers, invented features, wrong direction (clause-level), top-3 missing | strength ("moderately" vs "strongly") not checked: limitation |
+
 ## Step status
 
 0 ✅ download · 1 ✅ classification · 2 ✅ sustainability (SCI, carbon-aware) · 3 ✅ fairness ·
-4 ☐ privacy (LDP) · 5 ☐ privacy+fairness · 6 ☐ explainability · 7 ☐ XAI + local LLM · 8 ☐ free exploration · report ☐
+4 ✅ privacy (LDP) · 5 ✅ privacy+fairness · 6 ✅ explainability · 7 ✅ XAI + local LLM · 8 ☐ free exploration · report ☐

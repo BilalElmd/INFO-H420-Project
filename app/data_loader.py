@@ -293,3 +293,10 @@ def xai_cf_summary() -> pd.DataFrame | None:
 def xai_cf() -> pd.DataFrame | None:
     """One row per (epsilon, confident-but-wrong person): probability with declared vs real values."""
     return _csv(A / "explainability" / "noise_counterfactual.csv")
+
+
+# --------------------------------------------------------------------------- step 7
+@st.cache_data(show_spinner=False)
+def llm_shap_test() -> pd.DataFrame | None:
+    """SHAP values of the private classifier (eps = ln 3) for every test person."""
+    return _parquet(A / "llm" / "shap_test.parquet")
