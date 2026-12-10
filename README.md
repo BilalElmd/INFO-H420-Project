@@ -8,6 +8,7 @@ The pipeline is built with **Dagster** (one asset per step) and the results are 
 ## Live app
 
 👉 [Open the Streamlit app](https://info-h420-project-group-p3.streamlit.app/)
+![Streamlit Preview](streamlit.png)
 
 ## Dataset
 
