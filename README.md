@@ -70,5 +70,5 @@ npm install
 | 5 | **Privacy and Fairness**: same metric and mitigation as (3) → *private+fair classifier*; audit with the real Age/Sex values, compare with the fair classifier | ✅ |
 | 6 | **Explainability**: confident-but-wrong predictions of the private classifier, explain them; is the noise on Age/Sex responsible? | ✅ |
 | 7 | **Explainability and LLMs**: natural language interface to an explainability method (SHAP, rewritten by `llama3.2` running locally in Ollama, every text checked for faithfulness) | ✅ |
-| 8 | **Free Exploration**: interesting insights from a responsible data science perspective | ☐ |
-| — | **Report**: short, with justification of choices and assumptions | ☐ |
+| 8 | **Free Exploration**: interesting insights from a responsible data science perspective | ✅ |
+| — | **Report**: short, with justification of choices and assumptions | ✅ |
