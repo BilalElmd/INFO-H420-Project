@@ -46,8 +46,8 @@ THEMES = {
         BORDER="#111111", BORDER_STRONG="#111111",
         GRID="rgba(17, 17, 17, 0.08)",
         TEXT="#0B0B0F", MUTED="#55556A", DECOR="#C9C9D8",
-        GOOD="#00875A", WARN="#C2BF0C", BAD="#EB0C0C", BASELINE="#5C42C3",
-        ACCENT="#2E75A8", ACCENT_2="#FF2E88", HILITE="#DBFF3D",
+        GOOD="#00875A", WARN="#B45309", BAD="#EB0C0C", BASELINE="#5C42C3",
+        ACCENT="#2E75A8", ACCENT_2="#FF2E88", HILITE="#D4F5E4",
         SIDEBAR="#FFFFFF",
         HEAT_SCALE=[[0.0, "#F6F4FF"], [0.5, "#D6CCFF"], [1.0, "#A898FF"]],
     ),
@@ -330,6 +330,12 @@ _LIGHT_CSS = """
 [data-testid="stCheckbox"] label:has(input:checked) > span + div { background: var(--accent) !important; }
 [data-testid="stCheckbox"] label:has(input:checked) > span + div > div { background: #FFFFFF !important; }
 [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stLayoutWrapper"] > div[class*="border"] { border-color: var(--border); }
+[data-testid="stSelectbox"] [role="group"] { background: var(--surface) !important; border: 1.5px solid var(--border) !important; }
+[data-testid="stSelectbox"] input, [data-testid="stSelectbox"] button { color: var(--text) !important; }
+[data-testid="stSelectboxVirtualDropdown"] { background: var(--surface) !important; border: 1.5px solid var(--border) !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] { color: var(--text) !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][data-focused="true"],
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover { background: var(--surface-raised) !important; }
 </style>
 """
 
