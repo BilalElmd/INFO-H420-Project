@@ -55,6 +55,8 @@ npm install
    ```powershell
    dagster dev
    ```
+## Pipeline
+![Pipeline diagram](dagster_pipeline.png)
 
 ## Section checklist
 
