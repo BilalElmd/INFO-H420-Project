@@ -5,6 +5,10 @@ through the lens of responsible data science: sustainability, fairness, privacy,
 
 The pipeline is built with **Dagster** (one asset per step) and the results are shown in a **Streamlit** app.
 
+## Live app
+
+👉 [Open the Streamlit app](https://info-h420-project-group-p3.streamlit.app/)
+
 ## Dataset
 
 - Source: [UCI Adult](https://archive.ics.uci.edu/dataset/2/adult) (CC BY 4.0 license)
