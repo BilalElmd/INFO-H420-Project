@@ -62,7 +62,7 @@ If Dagster was already open when the code changed, click **Reload definitions** 
 | 5 | **Privacy and Fairness**: same metric and mitigation as (3) → *private+fair classifier*; audit with the real Age/Sex values, compare with the fair classifier | ✅ |
 | 6 | **Explainability**: confident-but-wrong predictions of the private classifier, explain them; is the noise on Age/Sex responsible? | ✅ |
 | 7 | **Explainability and LLMs**: natural language interface to an explainability method (small local LLM, e.g. [LM Studio](https://lmstudio.ai)) | ☐ |
-| 8 | **Free Exploration**: interesting insights from a responsible data science perspective | ☐ |
+| 8 | **Free Exploration**: interesting insights from a responsible data science perspective (assets in `src/assets/exploration.py`, story and figures in the Streamlit page `app/views/exploration.py`) | ✅ |
 | — | **Report**: short, with justification of choices and assumptions | ☐ |
 
 ## Main choices (all in `src/config.py`, reused in sections 3 to 6)

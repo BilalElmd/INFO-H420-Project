@@ -5,6 +5,12 @@ step is done (fairness, privacy, explainability).
 """
 from dagster import Definitions, load_assets_from_modules
 
-from src.assets import baseline, data_prep, fairness, sustainability, privacy, privacy_fairness, explainability
+from src.assets import (
+    baseline, data_prep, explainability, exploration, fairness, privacy, privacy_fairness,
+    sustainability,
+)
 
-defs = Definitions(assets=load_assets_from_modules([data_prep, baseline, sustainability, fairness, privacy, privacy_fairness, explainability]))
+defs = Definitions(assets=load_assets_from_modules([
+    data_prep, baseline, sustainability, fairness, privacy, privacy_fairness, explainability,
+    exploration,
+]))

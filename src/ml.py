@@ -31,15 +31,20 @@ PARAM_GRID = {
 }
 
 
-def build_pipeline(learning_rate: float = 0.1, max_leaf_nodes: int = 31) -> Pipeline:
+def build_pipeline(learning_rate: float = 0.1, max_leaf_nodes: int = 31,
+                   features: list[str] = C.FEATURES) -> Pipeline:
     """One-hot encode categoricals, pass numbers through, then gradient boosting.
 
     Trees do not need feature scaling, so numeric columns are left as they are.
     One-hot (instead of HGB's native categorical support) keeps one column per
     category, which makes the SHAP explanations of step 6 easier to read.
+
+    `features` is only changed by the step-8 exploration (e.g. a model that does not
+    see age and sex): the one-hot encoder then only gets the categoricals that are kept.
     """
+    categorical = [col for col in C.CATEGORICAL if col in features]
     preprocess = ColumnTransformer(
-        [("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), C.CATEGORICAL)],
+        [("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), categorical)],
         remainder="passthrough",          # NUMERIC + SENSITIVE (already 0/1)
         verbose_feature_names_out=False,
     )
@@ -69,25 +74,32 @@ def prediction_metrics(y, pred) -> dict:
     }
 
 
-def evaluate(model: Pipeline, df: pd.DataFrame) -> dict:
+def evaluate(model: Pipeline, df: pd.DataFrame, features: list[str] = C.FEATURES,
+             target: str = C.TARGET) -> dict:
     """Standard binary-classification metrics at the default 0.5 threshold, + ROC AUC."""
-    X, y = df[C.FEATURES], df[C.TARGET]
+    X, y = df[features], df[target]
     proba = model.predict_proba(X)[:, 1]
     pred = (proba >= 0.5).astype(int)
     return prediction_metrics(y, pred) | {"roc_auc": roc_auc_score(y, proba)}
 
 
-def train_classifier(train: pd.DataFrame, val: pd.DataFrame) -> tuple[Pipeline, list[dict]]:
+def train_classifier(train: pd.DataFrame, val: pd.DataFrame,
+                     features: list[str] = C.FEATURES,
+                     target: str = C.TARGET) -> tuple[Pipeline, list[dict]]:
     """Grid search on the validation set, then return the best model (fit on train only).
 
     We do not refit on train+val: the validation set stays untouched by training so
     later steps (e.g. fairness post-processing) can still use it for tuning.
+
+    Steps 1-6 keep the defaults. Step 8 changes `features` (models that do not see age /
+    sex) and `target` (models that guess sex or age from the other columns), so that
+    every model of the project is still built and selected in exactly the same way.
     """
     results = []
     best_model, best_auc = None, -np.inf
     for lr, leaves in product(PARAM_GRID["learning_rate"], PARAM_GRID["max_leaf_nodes"]):
-        model = build_pipeline(lr, leaves).fit(train[C.FEATURES], train[C.TARGET])
-        val_metrics = evaluate(model, val)
+        model = build_pipeline(lr, leaves, features).fit(train[features], train[target])
+        val_metrics = evaluate(model, val, features, target)
         results.append({"learning_rate": lr, "max_leaf_nodes": leaves,
                         "val_roc_auc": val_metrics["roc_auc"],
                         "val_accuracy": val_metrics["accuracy"]})

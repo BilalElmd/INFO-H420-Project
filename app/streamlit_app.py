@@ -7,7 +7,7 @@ Layout:
     data_loader.py   cached readers of artifacts/ (+ the SCI formula for the simulator)
     views/*.py       one module per page, each with render(ctx)
 
-Navigation: one page per project step (1 to 7), in the order of the brief. st.navigation
+Navigation: one page per project step (1 to 8), in the order of the brief. st.navigation
 registers the pages but is hidden (position="hidden"), and the sidebar draws its own
 st.page_link list, so the brand sits above the links and the theme switch below them.
 
@@ -21,7 +21,9 @@ st.set_page_config(page_title="Responsible AI audit · Adult", page_icon="◆", 
 
 import data_loader as D  # noqa: E402  (set_page_config must run first)
 import styles as S  # noqa: E402
-from views import classification, explainability, fairness, privacy, privacy_fairness, sustainability, todo  # noqa: E402
+from views import (  # noqa: E402
+    classification, explainability, exploration, fairness, privacy, privacy_fairness, sustainability, todo,
+)
 
 # Filled by sidebar() before the selected page runs; each page function reads it.
 CTX: dict = {}
@@ -44,6 +46,7 @@ PAGES = [
     _page(privacy_fairness.render, "5. Privacy and Fairness", "privacy-fairness"),
     _page(explainability.render, "6. Explainability", "explainability"),
     _page(todo.render_step7, "7. Explainability and LLMs", "explainability-llm"),
+    _page(exploration.render, "8. Free exploration", "free-exploration"),
 ]
 
 

@@ -58,7 +58,8 @@ src/
   assets/sustainability.py sci_energy -> sci_scores -> carbon_aware_simulation; if_manifest -> if_sci (step 2)
   assets/fairness.py     baseline_fairness, fair_classifier -> fairness_comparison (step 3)      assets/privacy.py   steps 4, 5 (todo)
   assets/explainability.py step 6 (todo)    app/streamlit_app.py step 7 (todo)
-notebooks/               01_free_exploration (step 8), 02_report_figures
+  assets/exploration.py  step 8: 3 independent assets -> artifacts/exploration/ (see "Step 8 choices")
+notebooks/               02_report_figures
 data/raw/                adult.zip / adult.data       data/processed/   parquet tables + split_ids
 artifacts/<step>/        models (.joblib), metrics (.json), tables (.parquet), SHAP values
 ```
@@ -129,7 +130,22 @@ Fair classifier acc 0.868, balanced acc 0.770, recall 0.669→0.581; TPR gap age
 small-group noise. Parity is reached partly by *levelling down*: older men TPR 0.725→0.561 (threshold ≈0.65).
 Alternative `objective="balanced_accuracy_score"` (not used): TPR gap 0.093, all TPR ≥0.81, but acc 0.834 and FPR gap 0.22.
 
+## Step 8 choices (free exploration) — `src/assets/exploration.py`, `app/views/exploration.py`
+
+Three findings kept for the report (an LDP inference attack, fairness through unawareness, race / precision fairness
+and k-anonymity were explored then dropped as too complex). Assets (group `exploration`, a few minutes, mostly the 2
+proxy models): `data_audit`, `sex_gap_by_marital_status`, `proxy_strength`. No notebook: the Streamlit page
+`app/views/exploration.py` ("8. Free exploration") reads the tables via `D.exploration(name)` and holds the whole story
+(evidence, "what we found", "why it matters"). The proxy models go through `ml.train_classifier(..., features=, target=)`
+(defaults = steps 1-6, unchanged). Proxy strength is scored with ROC AUC (as in step 1), not from the course slides.
+
+| Insight | Numbers (test set unless said) |
+|---|---|
+| Data audit | 24 duplicates, 3 husband/wife vs sex contradictions, top-coding (capital-gain 99999 → all >50K, age 90, hours 99); fnlwgt-weighted rates within 1 pt; only working people (`HRSWK>0`); $50K of 1994 ≈ $106K of 2024 |
+| Sex gap = marital mix | women 10.9% vs men 30.6% >50K; married women 45.5% vs married men 44.6%; with men's marital mix women → 29.5% (gap 19.6 → 1.1 pt). Label may be joint (AGI) income for married people: hypothesis, not verifiable |
+| Proxies | sex guessed from the other columns AUC 0.94, age 0.83 (`relationship`, `marital-status` strongest) |
+
 ## Step status
 
 0 ✅ download · 1 ✅ classification · 2 ✅ sustainability (SCI, carbon-aware) · 3 ✅ fairness ·
-4 ☐ privacy (LDP) · 5 ☐ privacy+fairness · 6 ☐ explainability · 7 ☐ XAI + local LLM · 8 ☐ free exploration · report ☐
+4 ✅ privacy (LDP) · 5 ✅ privacy+fairness · 6 ✅ explainability · 7 ☐ XAI + local LLM · 8 ✅ free exploration · report ☐
