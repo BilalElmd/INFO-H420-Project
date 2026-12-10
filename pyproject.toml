@@ -18,6 +18,7 @@ dependencies = [
     "codecarbon>=2.7",
     "psutil>=5.9",
     "requests>=2.31",       # downloads the hourly grid carbon intensity (Energy-Charts API)
+    "pyyaml>=6.0",          # writes/reads the Impact Framework manifest (if-run itself: `npm install`)
     # Fairness (steps 3 & 5)
     "fairlearn>=0.11",
     # Explainability (step 6)

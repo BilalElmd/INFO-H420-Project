@@ -86,6 +86,18 @@ CARBON_YEAR = 2025
 SHIFT_WINDOW_HOURS = 12   # a job may be delayed by at most 12 h (e.g. "ready by tomorrow morning")
 LOCATIONS = ["BEL", "FRA", "DEU", "NLD", "POL", "SWE", "NOR", "IRL", "ESP"]
 
+# The brief asks for a GSF tool for this simulation: we use the Impact Framework (IF).
+# Python writes a manifest (YAML) with E, M, R and every scenario's I; IF's `if-run` computes
+# the SCI of each scenario with its builtin plugins. Installed with `npm install` (package.json
+# pins the version). Our pandas computation is kept as an independent cross-check.
+# Why not the Carbon Aware SDK: it is a .NET service; without a paid WattTime/ElectricityMaps
+# key its only data source is a local JSON file, which cannot forecast, so it would only redo
+# the same "cleanest hour in the window" lookup we already do. IF computes the SCI itself.
+IF_RUN_JS = ROOT / "node_modules" / "@grnsft" / "if" / "build" / "if-run" / "index.js"
+# Tolerance of the IF vs pandas cross-check (relative). Both do the same float operations,
+# so any real difference (wrong unit, wrong input) would be far larger than this.
+IF_CHECK_RTOL = 1e-9
+
 # --------------------------------------------------------------------------- step 3 choices
 # Fairness notion: EQUAL OPPORTUNITY = same true positive rate (TPR) in every group, i.e.
 # among people who really earn >50K, each group has the same chance of being detected.

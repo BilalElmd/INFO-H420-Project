@@ -10,33 +10,45 @@ The project counts for 30% of the final grade (6/20).
 
 - Source: [UCI Adult](https://archive.ics.uci.edu/dataset/2/adult) (CC BY 4.0 license)
 - Direct link: https://archive.ics.uci.edu/ml/machine-learning-databases/adult/adult.data
-- The dataset is not versioned in this repo: download it locally.
+- The dataset is not versioned in this repo: the first Dagster asset (`raw_adult`) downloads it.
 
-## How to run
+## Prerequisites
+
+- **Python 3.11+**
+- **Node.js 18+** (for the Green Software Foundation's Impact Framework, step 2)
+- Optional, step 7: a local LLM server, [LM Studio](https://lmstudio.ai) or Ollama
+
+## Setup (once)
 
 All commands are run from the repository root (Windows, PowerShell).
 
-1. Create the virtual environment (once):
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e .
+npm install
+```
+
+## How to run
+
+1. In every new terminal, activate the environment and point Dagster to its local folder:
+   ```powershell
+   .venv\Scripts\Activate.ps1
+   $env:DAGSTER_HOME = "$PWD\.dagster"; New-Item -ItemType Directory -Force .dagster | Out-Null
    ```
-   python -m venv .venv
-   ```
-2. Activate it (in every new terminal):
-   ```
-   .venv\Scripts\activate
-   ```
-3. Install the dependencies (once):
-   ```
-   pip install -e .
-   ```
-4. Run the Dagster pipeline, then open http://localhost:3000 and click **Assets > Materialize all**:
-   ```
+2. Start Dagster, open http://localhost:3000 and click **Assets > Materialize all**:
+   ```powershell
    dagster dev
    ```
    Outputs are written to `data/processed/` and `artifacts/`.
-5. Run the Streamlit app:
-   ```
+   The full run takes about an hour, mostly `sci_energy` (step 2 energy measurement, ~45 min).
+   It only needs to run once: the other assets reuse its saved result.
+3. Run the Streamlit app (it only reads `artifacts/`, it never retrains):
+   ```powershell
    streamlit run app/streamlit_app.py
    ```
+
+If Dagster was already open when the code changed, click **Reload definitions** in its UI.
 
 ## Section checklist
 
@@ -44,8 +56,8 @@ All commands are run from the repository root (Windows, PowerShell).
 |---|---------|--------|
 | 0 | **Download Dataset**: download `adult.data` | ✅ |
 | 1 | **Classification**: preprocessing, binarize Age, train/val/test split, train *the classifier*, evaluate on the test set | ✅ |
-| 2 | **Sustainability**: SCI = ((E·I)+M)/R for training (Provider boundary) and inference (Consumer boundary), averaged over 100 loops; define R, document I and M; carbon-aware simulation in time and/or location, discuss trade-offs | ☐ |
-| 3 | **Fairness**: Age and Sex as protected attributes; pick a metric, apply a mitigation → *fair classifier*; report the metric for both | ☐ |
+| 2 | **Sustainability**: SCI = ((E·I)+M)/R for training (Provider boundary) and inference (Consumer boundary), averaged over 100 loops; define R, document I and M; carbon-aware simulation in time and/or location (GSF Impact Framework manifest), discuss trade-offs | ✅ |
+| 3 | **Fairness**: Age and Sex as protected attributes; pick a metric, apply a mitigation → *fair classifier*; report the metric for both | ✅ |
 | 4 | **Privacy**: Age×Sex crosstab; local differential privacy on Age and Sex (several ε) → private dataset; estimated crosstab + errors; same split as (1) → *private classifier*; impact on performance | ✅ |
 | 5 | **Privacy and Fairness**: same metric and mitigation as (3) → *private+fair classifier*; audit with the real Age/Sex values, compare with the fair classifier | ☐ |
 | 6 | **Explainability**: confident-but-wrong predictions of the private classifier, explain them; is the noise on Age/Sex responsible? | ☐ |
@@ -53,15 +65,16 @@ All commands are run from the repository root (Windows, PowerShell).
 | 8 | **Free Exploration**: interesting insights from a responsible data science perspective | ☐ |
 | — | **Report**: short, with justification of choices and assumptions | ☐ |
 
-## Choices to fix (reused in sections 3 to 6)
+## Main choices (all in `src/config.py`, reused in sections 3 to 6)
 
 - Age binarization threshold: `age >= 35` → 1 (close to the median of 37; most balanced Age×Sex groups)
 - Sex encoding: `Male` → 1, `Female` → 0
 - Train/val/test split and random seed: 60/20/20, stratified on (income, age_bin, sex_bin), seed 42
 - Base model (*the classifier*): one-hot encoding + `HistGradientBoostingClassifier`, hyper-parameters chosen on the validation set
-- Fairness metric and mitigation method: _TBD_
-- LDP mechanism and ε values: _TBD_
+- Sustainability: E measured with codecarbon, SCI scenarios computed with the GSF Impact Framework
+- Fairness metric and mitigation method: equal opportunity (TPR gap), fairlearn `ThresholdOptimizer`
+- LDP mechanism and ε values: randomized response on Age and Sex, ε ∈ {0.1, 0.5, 1, ln 3, 2, 5}
 
 ## Conventions
 
-- Do not commit the dataset, LLM model files, or `.env` files.
+- Do not commit `data/`, `artifacts/`, `.dagster/`, `.venv/`, `node_modules/`, LLM model files, or `.env` files.

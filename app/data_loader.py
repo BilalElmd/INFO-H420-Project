@@ -108,6 +108,18 @@ def time_profile() -> pd.DataFrame | None:
     return _parquet(A / "sustainability" / "time_profile.parquet")
 
 
+@st.cache_data(show_spinner=False)
+def if_summary() -> dict | None:
+    """SCI scores and carbon-aware results as computed by the GSF Impact Framework (if_sci)."""
+    return _json(A / "sustainability" / "if_summary.json")
+
+
+@st.cache_data(show_spinner=False)
+def if_check() -> pd.DataFrame | None:
+    """Impact Framework vs pandas, one row per quantity (columns pandas, impact_framework, rel_diff)."""
+    return _parquet(A / "sustainability" / "if_check.parquet")
+
+
 def training_sci(energy_kwh: float, duration_s: float, intensity: float,
                  lifetime_years: float, embodied_kg: float,
                  resource_share: float = C.RESOURCE_SHARE) -> dict:

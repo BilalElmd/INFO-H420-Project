@@ -1,5 +1,6 @@
 # Environment
 .venv/
+node_modules/          # Impact Framework (step 2), reinstalled with `npm install`
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/

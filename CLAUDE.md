@@ -18,7 +18,7 @@ privacy and explainability. Deliverable: a short report justifying every choice 
   pandas can read without Dagster: `.parquet` tables with readable labels (`group` = "younger (<35) men", from
   `C.AGE_LABELS` / `C.SEX_LABELS`) next to the 0/1 codes, long format for plotting (one row per model/group/metric),
   `.json` for small summaries, `.joblib` for models. Streamlit never retrains.
-- Do not commit `data/`, `artifacts/`, `.dagster/`, `.venv/`, `.env`, or LLM model files.
+- Do not commit `data/`, `artifacts/`, `.dagster/`, `.venv/`, `node_modules/`, `.env`, or LLM model files.
 
 ## Stack
 
@@ -34,6 +34,7 @@ jupyter/matplotlib/seaborn, streamlit (reads saved artifacts, never retrains).
 py -3.14 -m venv .venv                    # once (any Python >= 3.11)
 .\.venv\Scripts\Activate.ps1              # every new terminal
 pip install -e .                          # install dependencies from pyproject.toml
+npm install                               # Impact Framework (step 2), needs Node.js >= 18
 $env:DAGSTER_HOME = "$PWD\.dagster"; New-Item -ItemType Directory -Force .dagster | Out-Null
 dagster dev                               # UI on http://localhost:3000, materialize assets there
 dagster asset materialize -m src.definitions --select raw_adult,clean_adult,adult_splits,baseline_classifier,baseline_test_metrics,baseline_fairness,fair_classifier,fairness_comparison
@@ -54,7 +55,7 @@ src/
   assets/data_prep.py    raw_adult -> clean_adult -> adult_splits                (steps 0, 1)
                          + artifacts/data_prep/: missing_values, age_sex_crosstab, split_summary (.parquet)
   assets/baseline.py     baseline_classifier -> baseline_test_metrics            (step 1; step 2 later)
-  assets/sustainability.py sci_energy -> sci_scores -> carbon_aware_simulation (step 2)
+  assets/sustainability.py sci_energy -> sci_scores -> carbon_aware_simulation; if_manifest -> if_sci (step 2)
   assets/fairness.py     baseline_fairness, fair_classifier -> fairness_comparison (step 3)      assets/privacy.py   steps 4, 5 (todo)
   assets/explainability.py step 6 (todo)    app/streamlit_app.py step 7 (todo)
 notebooks/               01_free_exploration (step 8), 02_report_figures
@@ -84,6 +85,9 @@ recall 0.669, F1 0.717, ROC AUC 0.929 (majority-class accuracy 0.759). Best para
 
 Assets: `sci_energy` (codecarbon measurement, ~30 min) → `sci_scores` (SCI from saved E + assumptions,
 re-runnable instantly) → `carbon_aware_simulation` (+ `grid_intensity_hourly`, cached Energy-Charts download).
+GSF tool (asked by the brief): `if_manifest` (Python writes `artifacts/sustainability/impact_framework/sci_manifest.yml`)
+→ `if_sci` (runs Impact Framework `if-run` via `node`, writes `if_scenarios.parquet`, `if_summary.json`, and
+`if_check.parquet`; fails if IF and the pandas assets differ by > `C.IF_CHECK_RTOL`). IF needs `npm install` (package.json pins `@grnsft/if` 1.1.1).
 
 | Choice | Value | Why |
 |---|---|---|
@@ -92,12 +96,16 @@ re-runnable instantly) → `carbon_aware_simulation` (+ `grid_intensity_hourly`,
 | R inference (Consumer) | 1,000 predictions (test set = 6,513 per loop) | |
 | I | codecarbon offline BEL = 149.8 gCO₂eq/kWh (location-based) | where the code runs; offsets excluded by SCI |
 | M | TE 250 kgCO₂e (14" laptop, assumption), EL 4 years, RS = 1 | course formula M = TE·(TiR/EL)·(RR/ToR) |
-| Time shift | Energy-Charts hourly BE 2025; scheduler picks cleanest hour within 12 h (perfect forecast = upper bound) | Carbon Aware SDK needs paid API keys |
+| Time shift | Energy-Charts hourly BE 2025; scheduler picks cleanest hour within 12 h (perfect forecast = upper bound) | free, real hourly data |
 | Location shift | codecarbon yearly intensity for 9 EU countries, same E and M | |
+| GSF tool | Impact Framework manifest, builtin plugins only: Multiply (E·I), Multiply+Divide (M), Sum, Sci (÷R); one component per scenario (SCI provider/consumer, 8,760 run-now + 8,760 carbon-aware hours, 9 countries) | brief: "Carbon Aware SDK (or IF manifests)". SDK = .NET service whose keyless JSON source cannot forecast; IF computes SCI itself. Not `SciEmbodied` (cloud vCPU model, not our laptop TE) |
+| What stays in Python | choosing the start hour (`carbon_aware_schedule`), passed to IF as the chosen hour's I | IF is a calculator, not a scheduler |
+| IF inference observation | whole 100-loop block, R = 651.3 thousand predictions | IF's Sci plugin rejects duration < 1 s (one pass = 0.14 s); same ratio |
+| Variance | none (one tracker around 100 loops) | justify in report: a single run is shorter than the sampling interval |
 
-Step 2 results (i3-1115G4): training 16.8 s, 1.25e-4 kWh/run → SCI 0.052 gCO₂e/run (64% embodied);
-inference 5.4e-5 gCO₂e / 1,000 predictions. Time shift −9.4% (avg wait 6.1 h; 13 h vs 21 h: −16%);
-location from +105% (POL) to −29% (NOR), floored by M.
+Step 2 results (i3-1115G4, latest `energy.json`): training 26.2 s, 2.10e-4 kWh/run → SCI 0.083 gCO₂e/run (62% embodied);
+inference 6.9e-5 gCO₂e / 1,000 predictions. Time shift −9.8% (avg wait 6.1 h; 13 h vs 21 h: −17%);
+location from +111% (POL) to −31% (NOR), floored by M. Impact Framework reproduces all 43 values (max rel. diff 3e-16).
 
 ## Step 3 choices (fairness) — `src/assets/fairness.py`
 

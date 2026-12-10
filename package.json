@@ -1,0 +1,8 @@
+{
+  "name": "info-h420-impact-framework",
+  "private": true,
+  "description": "Green Software Foundation Impact Framework (if-run), used by step 2 to compute the carbon-aware SCI scenarios. Install with `npm install` from the repo root.",
+  "dependencies": {
+    "@grnsft/if": "1.1.1"
+  }
+}

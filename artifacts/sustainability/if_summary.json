@@ -1,0 +1,38 @@
+{
+  "tool": "GSF Impact Framework (if-run), builtin plugins",
+  "manifest": "artifacts\\sustainability\\impact_framework\\sci_manifest.yml",
+  "sci": {
+    "training": {
+      "operational_g": 0.031519579391171615,
+      "embodied_g": 0.05191963281646366,
+      "sci_g": 0.08343921220763528
+    },
+    "inference": {
+      "operational_g": 2.5469032204180545e-05,
+      "embodied_g": 4.3108083449173794e-05,
+      "sci_g": 6.857711565335434e-05
+    }
+  },
+  "time_shift": {
+    "sci_run_now_g": 0.09010407324578648,
+    "sci_carbon_aware_g": 0.08128783240125635,
+    "mean_wait_hours": 6.088926940639269,
+    "peak_hour": 21,
+    "sci_peak_hour_g": 0.09679847436114078,
+    "offpeak_hour": 13,
+    "sci_offpeak_hour_g": 0.08051477338411578,
+    "reduction_pct": 9.784508654210477
+  },
+  "location_sci_g": {
+    "BEL": 0.08343921220763528,
+    "FRA": 0.06063790387486809,
+    "DEU": 0.12127238509452884,
+    "NLD": 0.10526434347208691,
+    "POL": 0.17575106006011348,
+    "SWE": 0.059337737003706426,
+    "NOR": 0.05783349863334948,
+    "IRL": 0.10589128477889304,
+    "ESP": 0.08423445990553027
+  },
+  "cross_check_max_rel_diff": 2.8688959001011087e-16
+}

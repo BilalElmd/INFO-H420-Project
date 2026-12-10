@@ -169,8 +169,51 @@ def _simulator(sci: dict, energy: dict) -> None:
     S.show_fig(fig, "sim_countries")
 
 
+def _impact_framework() -> None:
+    """Section showing that the GSF Impact Framework reproduces our numbers (brief: use a GSF tool)."""
+    S.section("4 · Computed with the GSF Impact Framework",
+              "The brief asks for a Green Software Foundation tool: every scenario is also run through an IF manifest.")
+    summary, check = D.if_summary(), D.if_check()
+    if summary is None or check is None:
+        S.html(S.empty_state(
+            "Impact Framework not run yet", "Install it once with npm install, then materialise:",
+            "dagster asset materialize -m src.definitions --select if_manifest,if_sci"))
+        return
+
+    S.method([
+        ("Manifest", f"Python writes {S.mono('sci_manifest.yml')}: measured E and duration, "
+                     "assumed M, the functional unit R and one component per scenario."),
+        ("Pipeline", "IF builtin plugins only: Multiply (E·I) → Multiply + Divide (M) → Sum → Sci (÷ R)."),
+        ("Scheduler", f"Choosing the cleanest hour of the next {C.SHIFT_WINDOW_HOURS} h stays in Python: "
+                      "IF computes the SCI of that choice, it does not schedule."),
+    ])
+    n_ok = int((check["rel_diff"] <= C.IF_CHECK_RTOL).sum())
+    S.stat_row([
+        ("Values checked", f"{n_ok} / {len(check)}", "identical to the pandas assets"),
+        ("Largest difference", f"{summary['cross_check_max_rel_diff']:.0e}", "relative (float rounding)"),
+        ("IF training SCI", f"{summary['sci']['training']['sci_g']:.4f} g", "gCO₂e per run"),
+        ("IF time shift", f"{-summary['time_shift']['reduction_pct']:.1f} %", "SCI, carbon-aware vs run now"),
+    ], min_width=120)
+
+    # A few headline quantities side by side; the full list is in if_check.parquet.
+    shown = {
+        "training sci_g": "Training SCI (g / run)",
+        "inference sci_g": f"Inference SCI (g / {S.num(C.INFERENCE_UNIT)} pred.)",
+        "sci_run_now_g": "Run now, mean SCI (g)",
+        "sci_carbon_aware_g": "Carbon-aware, mean SCI (g)",
+        "reduction_pct": "Time-shift reduction (%)",
+        "location NOR": "Norway SCI (g / run)",
+        "location POL": "Poland SCI (g / run)",
+    }
+    rows = [[label, _g(r["pandas"]), _g(r["impact_framework"]),
+             "0" if r["rel_diff"] == 0 else f"{r['rel_diff']:.0e}"]
+            for key, label in shown.items()
+            for _, r in check[check["quantity"] == key].iterrows()]
+    S.table([("Quantity", False), ("pandas", True), ("Impact Framework", True), ("Rel. diff", True)], rows)
+
+
 def _details(sci: dict, energy: dict) -> None:
-    S.section("4 · Measurement details")
+    S.section("5 · Measurement details")
     tr, inf, a = energy["training"], energy["inference"], sci["assumptions"]
     per_1k = inf["energy_kwh_per_loop"] / (inf["predictions_per_loop"] / 1000) * 1e6
     rows = [
@@ -218,5 +261,6 @@ def render(ctx: dict) -> None:
     _method(sci, energy)
     _decomposition(sci)
     _simulator(sci, energy)
+    _impact_framework()
     _details(sci, energy)
     _takeaways(sci, energy, carbon)
