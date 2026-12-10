@@ -1,0 +1,11 @@
+{
+  "positive_rate_women": 0.10946058861758426,
+  "positive_rate_men": 0.3057365764111978,
+  "gap": 0.19627598779361352,
+  "positive_rate_women_with_men_marital_mix": 0.29465757103686474,
+  "gap_with_same_marital_mix": 0.01107900537433304,
+  "share_married_women": 0.15383901216228762,
+  "share_married_men": 0.6112436897659477,
+  "positive_rate_married_women": 0.4550392275196138,
+  "positive_rate_married_men": 0.44582926646144605
+}

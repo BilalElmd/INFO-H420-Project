@@ -40,6 +40,7 @@ STEPS = [
     (5, "Privacy and Fairness", A / "privacy_fairness"),
     (6, "Explainability", A / "explainability"),
     (7, "Explainability and LLMs", A / "llm"),
+    (8, "Free exploration", A / "exploration" / "sex_gap.json"),
 ]
 
 
@@ -300,3 +301,17 @@ def xai_cf() -> pd.DataFrame | None:
 def llm_shap_test() -> pd.DataFrame | None:
     """SHAP values of the private classifier (eps = ln 3) for every test person."""
     return _parquet(A / "llm" / "shap_test.parquet")
+
+
+# --------------------------------------------------------------------------- step 8
+@st.cache_data(show_spinner=False)
+def exploration(name: str) -> pd.DataFrame | None:
+    """One table of artifacts/exploration/ (step 8), e.g. exploration("ldp_attack").
+    The tables and their columns are listed in the docstring of src/assets/exploration.py."""
+    return _parquet(A / "exploration" / f"{name}.parquet")
+
+
+@st.cache_data(show_spinner=False)
+def sex_gap() -> dict | None:
+    """Women / men >50K rates, raw and with the same marital-status mix (step 8)."""
+    return _json(A / "exploration" / "sex_gap.json")
