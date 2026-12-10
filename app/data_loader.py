@@ -256,3 +256,40 @@ def pf_by_group() -> pd.DataFrame | None:
 def pf_thresholds() -> pd.DataFrame | None:
     """Thresholds of the private+fair classifiers, learned on the declared groups."""
     return _csv(A / "privacy_fairness" / "private_fair_thresholds.csv")
+
+
+# --------------------------------------------------------------------------- step 6
+@st.cache_data(show_spinner=False)
+def xai_cw_summary() -> pd.DataFrame | None:
+    """One row per epsilon: number of confident-but-wrong predictions, FN / FP, flip rates."""
+    return _csv(A / "explainability" / "confident_wrong_summary.csv")
+
+
+@st.cache_data(show_spinner=False)
+def xai_cw() -> pd.DataFrame | None:
+    """One row per (epsilon, confident-but-wrong person), with declared and real age / sex."""
+    return _csv(A / "explainability" / "confident_wrong.csv")
+
+
+@st.cache_data(show_spinner=False)
+def xai_importance() -> pd.DataFrame | None:
+    """Mean |SHAP| per feature (epsilon = ln 3), all test people vs confident-but-wrong."""
+    return _csv(A / "explainability" / "shap_importance.csv")
+
+
+@st.cache_data(show_spinner=False)
+def xai_local() -> pd.DataFrame | None:
+    """SHAP value of every feature for each confident-but-wrong person (epsilon = ln 3)."""
+    return _csv(A / "explainability" / "shap_confident_wrong.csv")
+
+
+@st.cache_data(show_spinner=False)
+def xai_cf_summary() -> pd.DataFrame | None:
+    """One row per epsilon: errors fixed when the real age / sex are given back."""
+    return _csv(A / "explainability" / "noise_counterfactual_summary.csv")
+
+
+@st.cache_data(show_spinner=False)
+def xai_cf() -> pd.DataFrame | None:
+    """One row per (epsilon, confident-but-wrong person): probability with declared vs real values."""
+    return _csv(A / "explainability" / "noise_counterfactual.csv")
