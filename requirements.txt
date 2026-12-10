@@ -1,0 +1,9 @@
+# Streamlit app only (Streamlit Community Cloud). The full pipeline uses pyproject.toml: pip install -e .
+streamlit==1.68.0
+plotly==7.2.0
+pandas==3.1.2
+numpy==2.4.6
+pyarrow==26.0.1
+scikit-learn==1.9.1
+fairlearn==0.15.0
+openai==3.66.0

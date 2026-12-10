@@ -14,7 +14,14 @@ st.page_link list, so the brand sits above the links and the theme switch below 
 Theme: kept in st.session_state["theme"]. Every run calls S.use_theme() before anything is
 drawn, so CSS, Plotly figures and inline colours all read the same tokens.
 """
-import streamlit as st
+import sys
+from pathlib import Path
+
+# Repo root on sys.path, so `from src import ...` works without `pip install -e .`
+# (Streamlit Community Cloud only installs requirements.txt).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import streamlit as st  # noqa: E402
 
 st.set_page_config(page_title="Responsible AI audit · Adult", page_icon="◆", layout="wide",
                    initial_sidebar_state="auto")  # open on desktop, collapsed on phones

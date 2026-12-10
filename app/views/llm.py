@@ -106,10 +106,14 @@ def _explain(person) -> None:
                     text, seconds = _generate(messages[0]["content"], messages[1]["content"])
                 _text_card(f"LLM text · {C.LLM_MODEL}, local · {seconds:.0f} s", text,
                            L.check_faithfulness(text, facts))
-            except Exception as err:   # Ollama not started, model not pulled, timeout...
-                S.html(S.empty_state("The local LLM did not answer",
-                                     f"{escape(type(err).__name__)} at {S.mono(C.LLM_BASE_URL)}. Start Ollama and "
-                                     "check that the model is installed:", f"ollama pull {C.LLM_MODEL}"))
+            except Exception as err:   # Ollama not started, model not pulled, or online version
+                S.html(S.empty_state(
+                    "The LLM text needs Ollama on your own computer",
+                    f"No answer from {S.mono(C.LLM_BASE_URL)} ({escape(type(err).__name__)}). "
+                    "The online version of this app cannot reach a local LLM. To see this part, clone the "
+                    '<a href="https://github.com/BilalElmd/INFO-H420-Project" target="_blank">GitHub repo</a> '
+                    f"and run the app locally with Ollama and {S.mono(C.LLM_MODEL)} (see the README). "
+                    "Everything else on this page works online."))
 
 
 def render(ctx: dict) -> None:
